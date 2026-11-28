@@ -1,98 +1,68 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App.tsx';
-import type { CatchRecord } from './types.ts';
+import type { FishingSession } from './types.ts';
 
-const seedRecords: CatchRecord[] = [
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const seedSessions: FishingSession[] = [
   {
-    id: 'seed-1',
+    id: 'seed-session-1',
     anglerName: 'Oleksii',
-    caughtAt: '2026-04-12',
-    fishCategory: 'predatory',
-    fishSpecies: 'pike',
-    fishCount: 2,
-    totalWeightKg: 3.4,
+    date: '2026-04-12',
+    waterBodyType: 'lake',
+    waterBodyName: 'Lake Svityaz',
+    caughtFish: [
+      { id: 'seed-session-1-fish-1', fishCategory: 'predatory', fishSpecies: 'pike', fishCount: 2, totalWeightKg: 3.4 },
+      { id: 'seed-session-1-fish-2', fishCategory: 'predatory', fishSpecies: 'perch', fishCount: 7, totalWeightKg: 1.6 },
+    ],
   },
   {
-    id: 'seed-2',
+    id: 'seed-session-2',
     anglerName: 'Andrii',
-    caughtAt: '2026-04-19',
-    fishCategory: 'non-predatory',
-    fishSpecies: 'carp',
-    fishCount: 3,
-    totalWeightKg: 5.8,
+    date: '2026-05-17',
+    waterBodyType: 'river',
+    waterBodyName: 'Dnipro River',
+    caughtFish: [
+      { id: 'seed-session-2-fish-1', fishCategory: 'non-predatory', fishSpecies: 'carp', fishCount: 3, totalWeightKg: 5.8 },
+      { id: 'seed-session-2-fish-2', fishCategory: 'predatory', fishSpecies: 'zander', fishCount: 1, totalWeightKg: 2.1 },
+    ],
   },
   {
-    id: 'seed-3',
-    anglerName: 'Oleksii',
-    caughtAt: '2026-05-03',
-    fishCategory: 'predatory',
-    fishSpecies: 'perch',
-    fishCount: 7,
-    totalWeightKg: 1.6,
-  },
-  {
-    id: 'seed-4',
+    id: 'seed-session-3',
     anglerName: 'Maksym',
-    caughtAt: '2026-05-10',
-    fishCategory: 'non-predatory',
-    fishSpecies: 'crucian carp',
-    fishCount: 12,
-    totalWeightKg: 4.2,
+    date: '2026-05-24',
+    waterBodyType: 'pond',
+    waterBodyName: 'Quiet Pond',
+    caughtFish: [
+      { id: 'seed-session-3-fish-1', fishCategory: 'non-predatory', fishSpecies: 'crucian carp', fishCount: 12, totalWeightKg: 4.2 },
+      { id: 'seed-session-3-fish-2', fishCategory: 'non-predatory', fishSpecies: 'bream', fishCount: 6, totalWeightKg: 3.7 },
+    ],
   },
   {
-    id: 'seed-5',
-    anglerName: 'Andrii',
-    caughtAt: '2026-05-17',
-    fishCategory: 'predatory',
-    fishSpecies: 'zander',
-    fishCount: 1,
-    totalWeightKg: 2.1,
-  },
-  {
-    id: 'seed-6',
+    id: 'seed-session-4',
     anglerName: 'Ihor',
-    caughtAt: '2026-05-24',
-    fishCategory: 'non-predatory',
-    fishSpecies: 'bream',
-    fishCount: 6,
-    totalWeightKg: 3.7,
+    date: '2026-06-08',
+    waterBodyType: 'lake',
+    waterBodyName: 'Blue Lake',
+    caughtFish: [
+      { id: 'seed-session-4-fish-1', fishCategory: 'predatory', fishSpecies: 'pike', fishCount: 1, totalWeightKg: 4.9 },
+      { id: 'seed-session-4-fish-2', fishCategory: 'non-predatory', fishSpecies: 'silver carp', fishCount: 2, totalWeightKg: 8.6 },
+    ],
   },
   {
-    id: 'seed-7',
-    anglerName: 'Oleksii',
-    caughtAt: '2026-06-01',
-    fishCategory: 'predatory',
-    fishSpecies: 'pike',
-    fishCount: 1,
-    totalWeightKg: 4.9,
-  },
-  {
-    id: 'seed-8',
-    anglerName: 'Maksym',
-    caughtAt: '2026-06-08',
-    fishCategory: 'non-predatory',
-    fishSpecies: 'silver carp',
-    fishCount: 2,
-    totalWeightKg: 8.6,
-  },
-  {
-    id: 'seed-9',
-    anglerName: 'Ihor',
-    caughtAt: '2026-06-15',
-    fishCategory: 'predatory',
-    fishSpecies: 'perch',
-    fishCount: 9,
-    totalWeightKg: 2.3,
-  },
-  {
-    id: 'seed-10',
+    id: 'seed-session-5',
     anglerName: 'Andrii',
-    caughtAt: '2026-06-22',
-    fishCategory: 'non-predatory',
-    fishSpecies: 'carp',
-    fishCount: 1,
-    totalWeightKg: 6.4,
+    date: '2026-06-22',
+    waterBodyType: 'river',
+    waterBodyName: 'Desna River',
+    caughtFish: [
+      { id: 'seed-session-5-fish-1', fishCategory: 'predatory', fishSpecies: 'perch', fishCount: 9, totalWeightKg: 2.3 },
+      { id: 'seed-session-5-fish-2', fishCategory: 'non-predatory', fishSpecies: 'carp', fishCount: 1, totalWeightKg: 6.4 },
+    ],
   },
 ];
 
@@ -103,9 +73,7 @@ function mockJsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function mockFetchByRoute(
-  handler: (url: string, init?: RequestInit) => Response | Promise<Response>,
-) {
+function mockFetchByRoute(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     return Promise.resolve(handler(url, init));
@@ -114,142 +82,84 @@ function mockFetchByRoute(
   return fetchMock;
 }
 
-function fillForm(values: Partial<Record<string, string>>) {
-  if (values.caughtAt !== undefined) fireEvent.change(screen.getByLabelText('Date'), { target: { value: values.caughtAt } });
-  if (values.anglerName !== undefined) fireEvent.change(screen.getByLabelText('Angler'), { target: { value: values.anglerName } });
-  if (values.fishCategory !== undefined) fireEvent.change(screen.getByLabelText('Fish category'), { target: { value: values.fishCategory } });
-  if (values.fishSpecies !== undefined) fireEvent.change(screen.getByLabelText('Fish species'), { target: { value: values.fishSpecies } });
-  if (values.fishCount !== undefined) fireEvent.change(screen.getByLabelText('Fish count'), { target: { value: values.fishCount } });
-  if (values.totalWeightKg !== undefined) fireEvent.change(screen.getByLabelText('Total weight'), { target: { value: values.totalWeightKg } });
+function getFormSection() {
+  return screen.getByRole('heading', { name: /^(Add fishing session|Edit fishing session)$/ }).closest('section') as HTMLElement;
 }
 
-describe('App - catch records UI', () => {
-  it('shows loading, then seeded records, and statistics for all records', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(mockJsonResponse(seedRecords));
-    vi.stubGlobal('fetch', fetchMock);
+function fillSessionFields(values: Partial<Record<'anglerName' | 'date' | 'waterBodyType' | 'waterBodyName', string>>) {
+  const form = getFormSection();
+  if (values.anglerName !== undefined) fireEvent.change(within(form).getByLabelText('Your name'), { target: { value: values.anglerName } });
+  if (values.date !== undefined) fireEvent.change(within(form).getByLabelText('Date'), { target: { value: values.date } });
+  if (values.waterBodyType !== undefined) fireEvent.change(within(form).getByLabelText('Water body type'), { target: { value: values.waterBodyType } });
+  if (values.waterBodyName !== undefined) fireEvent.change(within(form).getByLabelText('Water body name'), { target: { value: values.waterBodyName } });
+}
+
+function fillRow(index: number, values: Partial<Record<'fishCategory' | 'fishSpecies' | 'fishCount' | 'totalWeightKg', string>>) {
+  const form = getFormSection();
+  if (values.fishCategory !== undefined) fireEvent.change(within(form).getByLabelText('Fish category', { selector: `#caughtFish-${index}-fishCategory` }), { target: { value: values.fishCategory } });
+  if (values.fishSpecies !== undefined) fireEvent.change(within(form).getByLabelText('Fish species', { selector: `#caughtFish-${index}-fishSpecies` }), { target: { value: values.fishSpecies } });
+  if (values.fishCount !== undefined) fireEvent.change(within(form).getByLabelText('Fish count', { selector: `#caughtFish-${index}-fishCount` }), { target: { value: values.fishCount } });
+  if (values.totalWeightKg !== undefined) fireEvent.change(within(form).getByLabelText('Total weight', { selector: `#caughtFish-${index}-totalWeightKg` }), { target: { value: values.totalWeightKg } });
+}
+
+describe('Fishing journal App', () => {
+  it('shows loading, then seed sessions and 44 fish / 43.0 kg statistics', async () => {
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(seedSessions);
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
 
     render(<App />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Loading catch records...');
+    expect(screen.getByText('Loading fishing sessions...')).toBeInTheDocument();
     expect(await screen.findByText('43.0 kg')).toBeInTheDocument();
-
-    expect(screen.getByText('Total fish count')).toBeInTheDocument();
     expect(screen.getByText('44')).toBeInTheDocument();
-    expect(screen.getAllByText('Total weight').length).toBeGreaterThan(0);
-    expect(screen.getByRole('columnheader', { name: 'Date' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Angler' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Fish category' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Fish species' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Fish count' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Total weight' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
-
-    const rows = screen.getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(10);
-    expect(within(rows[0]).getByText('2026-06-22')).toBeInTheDocument();
-    expect(within(rows[0]).getByText('Non-predatory')).toBeInTheDocument();
-    expect(within(rows[9]).getByText('2026-04-12')).toBeInTheDocument();
-    expect(screen.getByTestId('catch-record-seed-1')).toBeInTheDocument();
-    expect(screen.queryByText('seed-1')).not.toBeInTheDocument();
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/catch-records', expect.anything());
+    expect(screen.getByTestId('fishing-session-seed-session-1')).toBeInTheDocument();
+    expect(screen.queryByText('seed-session-1')).not.toBeInTheDocument();
   });
 
-  it('shows load failure and retries successfully', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce(mockJsonResponse(seedRecords));
-    vi.stubGlobal('fetch', fetchMock);
-
-    render(<App />);
-
-    expect(await screen.findByText('Could not load catch records')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-
-    expect(await screen.findByText('43.0 kg')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('shows empty state when there are no records', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockJsonResponse([])));
-
-    render(<App />);
-
-    expect(await screen.findByText('No catch records yet')).toBeInTheDocument();
-    expect(screen.getByText('0')).toBeInTheDocument();
-    expect(screen.getByText('0.0 kg')).toBeInTheDocument();
-  });
-
-  it('filters records and updates statistics for the selected fish category', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockJsonResponse(seedRecords)));
+  it('filters by category with option B row visibility and stats', async () => {
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(seedSessions);
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
 
     render(<App />);
     await screen.findByText('43.0 kg');
 
-    const filter = screen.getByLabelText('Fish category filter');
-    expect(filter).toHaveValue('all');
-
-    fireEvent.change(filter, { target: { value: 'predatory' } });
-    expect(screen.getAllByRole('row')).toHaveLength(6); // header + 5 predatory
+    fireEvent.change(screen.getByLabelText('Fish category filter'), { target: { value: 'predatory' } });
     expect(screen.getByText('20')).toBeInTheDocument();
     expect(screen.getByText('14.3 kg')).toBeInTheDocument();
-
-    fireEvent.change(filter, { target: { value: 'non-predatory' } });
-    expect(screen.getAllByRole('row')).toHaveLength(6);
-    expect(screen.getByText('24')).toBeInTheDocument();
-    expect(screen.getByText('28.7 kg')).toBeInTheDocument();
-  });
-
-  it('uses category-specific Fish species options and resets species on category change', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockJsonResponse(seedRecords)));
-
-    render(<App />);
-    await screen.findByText('43.0 kg');
-
-    const fishCategory = screen.getByLabelText('Fish category');
-    const fishSpecies = screen.getByLabelText('Fish species');
-    expect(fishSpecies.tagName).toBe('SELECT');
-    expect(screen.getByRole('option', { name: 'Select fish species' })).toHaveValue('');
-    expect(screen.getByRole('option', { name: 'Pike' })).toHaveValue('pike');
-    expect(screen.getByRole('option', { name: 'Perch' })).toHaveValue('perch');
-    expect(screen.getByRole('option', { name: 'Zander' })).toHaveValue('zander');
-    expect(screen.queryByRole('option', { name: 'Carp' })).not.toBeInTheDocument();
-
-    fireEvent.change(fishSpecies, { target: { value: 'pike' } });
-    expect(fishSpecies).toHaveValue('pike');
-
-    fireEvent.change(fishCategory, { target: { value: 'non-predatory' } });
-    expect(fishSpecies).toHaveValue('');
-    expect(screen.getByRole('option', { name: 'Crucian carp' })).toHaveValue('crucian carp');
-    expect(screen.getByRole('option', { name: 'Carp' })).toHaveValue('carp');
-    expect(screen.getByRole('option', { name: 'Bream' })).toHaveValue('bream');
-    expect(screen.getByRole('option', { name: 'Silver carp' })).toHaveValue('silver carp');
-    expect(screen.queryByRole('option', { name: 'Pike' })).not.toBeInTheDocument();
-  });
-
-  it('shows category empty state when filter has no matches', async () => {
-    const predatoryOnly = seedRecords.filter((record) => record.fishCategory === 'predatory');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockJsonResponse(predatoryOnly)));
-
-    render(<App />);
-    await screen.findByText('14.3 kg');
+    expect(screen.queryByTestId('fishing-session-seed-session-3')).not.toBeInTheDocument();
+    const session2 = screen.getByTestId('fishing-session-seed-session-2');
+    expect(within(session2).getByText('zander')).toBeInTheDocument();
+    expect(within(session2).queryByText('carp')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Fish category filter'), { target: { value: 'non-predatory' } });
-    expect(await screen.findByText('No records in this fish category')).toBeInTheDocument();
-    expect(screen.getByText('0')).toBeInTheDocument();
-    expect(screen.getByText('0.0 kg')).toBeInTheDocument();
+    expect(screen.getByText('24')).toBeInTheDocument();
+    expect(screen.getByText('28.7 kg')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Fish category filter'), { target: { value: 'all' } });
+    expect(screen.getByText('44')).toBeInTheDocument();
+    expect(screen.getByText('43.0 kg')).toBeInTheDocument();
   });
 
-  it('adds a record, refetches, and returns to Add mode', async () => {
-    let records = [...seedRecords];
+  it('creates a session with multiple fish rows and refetches', async () => {
+    let sessions = [...seedSessions];
     const fetchMock = mockFetchByRoute((url, init) => {
       const method = init?.method ?? 'GET';
-      if (url.endsWith('/api/catch-records') && method === 'GET') return mockJsonResponse(records);
-      if (url.endsWith('/api/catch-records') && method === 'POST') {
-        const body = JSON.parse(String(init?.body)) as Omit<CatchRecord, 'id'>;
-        const created: CatchRecord = { id: 'new-1', ...body };
-        records = [...records, created];
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(sessions);
+      if (url.endsWith('/api/fishing-sessions') && method === 'POST') {
+        const body = JSON.parse(String(init?.body));
+        expect(body.caughtFish[0]).not.toHaveProperty('id');
+        const created: FishingSession = {
+          id: 'new-session',
+          ...body,
+          caughtFish: body.caughtFish.map((row: Record<string, unknown>, i: number) => ({ id: `new-row-${i + 1}`, ...row })),
+        };
+        sessions = [...sessions, created];
         return mockJsonResponse(created, 201);
       }
       return mockJsonResponse({ message: 'Not found' }, 404);
@@ -258,33 +168,54 @@ describe('App - catch records UI', () => {
     render(<App />);
     await screen.findByText('43.0 kg');
 
-    fillForm({
-      caughtAt: '2026-06-23',
-      anglerName: 'Oleksii',
-      fishCategory: 'predatory',
-      fishSpecies: 'pike',
-      fishCount: '2',
-      totalWeightKg: '3.4',
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Add catch record' }));
+    fillSessionFields({ anglerName: 'New Angler', date: '2026-07-01', waterBodyType: 'lake', waterBodyName: 'New Lake' });
+    fillRow(0, { fishCategory: 'predatory', fishSpecies: 'pike', fishCount: '1', totalWeightKg: '1.5' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add another fish' }));
+    fillRow(1, { fishCategory: 'non-predatory', fishSpecies: 'carp', fishCount: '2', totalWeightKg: '3.0' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add fishing session' }));
 
-    await screen.findByTestId('catch-record-new-1');
-    expect(fetchMock).toHaveBeenCalledWith('/api/catch-records', expect.objectContaining({ method: 'POST' }));
-    expect(screen.getByLabelText('Date')).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Add catch record' })).toBeInTheDocument();
+    await screen.findByTestId('fishing-session-new-session');
+    expect(fetchMock).toHaveBeenCalledWith('/api/fishing-sessions', expect.objectContaining({ method: 'POST' }));
   });
 
-  it('shows inline 400 field error and form-level body error', async () => {
-    let postCount = 0;
+  it('removes an extra row and prevents removal of the last row', async () => {
     mockFetchByRoute((url, init) => {
       const method = init?.method ?? 'GET';
-      if (url.endsWith('/api/catch-records') && method === 'GET') return mockJsonResponse(seedRecords);
-      if (url.endsWith('/api/catch-records') && method === 'POST') {
-        postCount += 1;
-        if (postCount === 1) {
-          return mockJsonResponse({ field: 'fishSpecies', message: 'Fish species does not match the selected category' }, 400);
-        }
-        return mockJsonResponse({ field: 'body', message: 'Invalid request body' }, 400);
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(seedSessions);
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
+
+    render(<App />);
+    await screen.findByText('43.0 kg');
+
+    const form = getFormSection();
+    expect(within(form).getByRole('button', { name: 'Remove caught-fish row 1' })).toBeDisabled();
+    fireEvent.click(within(form).getByRole('button', { name: 'Add another fish' }));
+    const removeSecond = within(form).getByRole('button', { name: 'Remove caught-fish row 2' });
+    expect(removeSecond).not.toBeDisabled();
+    fireEvent.click(removeSecond);
+    expect(within(form).queryByLabelText('Fish category', { selector: '#caughtFish-1-fishCategory' })).not.toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: 'Remove caught-fish row 1' })).toBeDisabled();
+  });
+
+  it('edits preserving existing row IDs and adding a new row', async () => {
+    let sessions = [...seedSessions];
+    let putBody: Record<string, unknown> | undefined;
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(sessions);
+      if (url.endsWith('/api/fishing-sessions/seed-session-1') && method === 'PUT') {
+        putBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        const updated = { id: 'seed-session-1', ...(putBody as Omit<FishingSession, 'id'>) } as FishingSession;
+        updated.caughtFish = (putBody.caughtFish as Array<Record<string, unknown>>).map((row, i) => ({
+          id: typeof row.id === 'string' ? row.id : `new-${i}`,
+          fishCategory: row.fishCategory as FishingSession['caughtFish'][number]['fishCategory'],
+          fishSpecies: row.fishSpecies as string,
+          fishCount: row.fishCount as number,
+          totalWeightKg: row.totalWeightKg as number,
+        }));
+        sessions = sessions.map((s) => (s.id === 'seed-session-1' ? updated : s));
+        return mockJsonResponse(updated);
       }
       return mockJsonResponse({ message: 'Not found' }, 404);
     });
@@ -292,23 +223,104 @@ describe('App - catch records UI', () => {
     render(<App />);
     await screen.findByText('43.0 kg');
 
-    fillForm({ caughtAt: '2026-06-23', anglerName: 'A', fishCategory: 'predatory', fishSpecies: 'pike', fishCount: '1', totalWeightKg: '1' });
-    fireEvent.click(screen.getByRole('button', { name: 'Add catch record' }));
+    fireEvent.click(within(screen.getByTestId('fishing-session-seed-session-1')).getByRole('button', { name: 'Edit' }));
+    const form = getFormSection();
+    expect(within(form).getByLabelText('Your name')).toHaveValue('Oleksii');
+    expect(within(form).getByLabelText('Fish species', { selector: '#caughtFish-0-fishSpecies' })).toHaveValue('pike');
+    fireEvent.click(within(form).getByRole('button', { name: 'Add another fish' }));
+    fillRow(2, { fishCategory: 'non-predatory', fishSpecies: 'carp', fishCount: '1', totalWeightKg: '2.0' });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(putBody).toBeDefined());
+    const rows = (putBody?.caughtFish as Array<Record<string, unknown>>) ?? [];
+    expect(rows[0].id).toBe('seed-session-1-fish-1');
+    expect(rows[1].id).toBe('seed-session-1-fish-2');
+    expect(rows[2]).not.toHaveProperty('id');
+  });
+
+  it('confirms session delete and updates UI', async () => {
+    let sessions = [...seedSessions];
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(sessions);
+      if (url.endsWith('/api/fishing-sessions/seed-session-1') && method === 'DELETE') {
+        sessions = sessions.filter((s) => s.id !== 'seed-session-1');
+        return new Response(null, { status: 204 });
+      }
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
+
+    render(<App />);
+    await screen.findByText('43.0 kg');
+    fireEvent.click(within(screen.getByTestId('fishing-session-seed-session-1')).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(screen.queryByTestId('fishing-session-seed-session-1')).not.toBeInTheDocument());
+    expect(confirmSpy).toHaveBeenCalledWith('Delete this fishing session? All caught-fish rows inside it will be deleted.');
+  });
+
+  it('shows nested inline API error for caughtFish.0.fishSpecies', async () => {
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(seedSessions);
+      if (url.endsWith('/api/fishing-sessions') && method === 'POST') {
+        return mockJsonResponse({ field: 'caughtFish.0.fishSpecies', message: 'Fish species does not match the selected category' }, 400);
+      }
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
+
+    render(<App />);
+    await screen.findByText('43.0 kg');
+
+    fillSessionFields({ anglerName: 'A', date: '2026-07-01', waterBodyType: 'lake', waterBodyName: 'L' });
+    fillRow(0, { fishCategory: 'predatory', fishSpecies: 'pike', fishCount: '1', totalWeightKg: '1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add fishing session' }));
+
     expect(await screen.findByText('Fish species does not match the selected category')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add catch record' }));
-    expect(await screen.findByText('Invalid request body')).toBeInTheDocument();
   });
 
-  it('edits a record with prefill, accessible names, save/cancel behavior', async () => {
-    let records = [...seedRecords];
+  it('shows load error/retry and empty states', async () => {
+    let calls = 0;
     mockFetchByRoute((url, init) => {
       const method = init?.method ?? 'GET';
-      if (url.endsWith('/api/catch-records') && method === 'GET') return mockJsonResponse(records);
-      if (url.includes('/api/catch-records/seed-1') && method === 'PUT') {
-        const body = JSON.parse(String(init?.body)) as Omit<CatchRecord, 'id'>;
-        records = records.map((r) => (r.id === 'seed-1' ? { id: 'seed-1', ...body } : r));
-        return mockJsonResponse({ id: 'seed-1', ...body });
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') {
+        calls += 1;
+        if (calls === 1) throw new TypeError('Failed to fetch');
+        return mockJsonResponse([]);
+      }
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
+
+    render(<App />);
+    expect(await screen.findByText('Could not load fishing sessions')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No fishing sessions yet')).toBeInTheDocument();
+  });
+
+  it('shows category empty state', async () => {
+    const predatoryOnly = seedSessions.filter((s) => s.caughtFish.every((r) => r.fishCategory === 'predatory'));
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(predatoryOnly);
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
+
+    render(<App />);
+    await screen.findByText('5.0 kg');
+    fireEvent.change(screen.getByLabelText('Fish category filter'), { target: { value: 'non-predatory' } });
+    expect(await screen.findByText('No fishing sessions in this fish category')).toBeInTheDocument();
+    expect(screen.getByText('0.0 kg')).toBeInTheDocument();
+  });
+
+  it('shows caughtFish.0.id 400 error inline and verbatim', async () => {
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(seedSessions);
+      if (url.endsWith('/api/fishing-sessions') && method === 'POST') {
+        return mockJsonResponse(
+          { field: 'caughtFish.0.id', message: 'Caught-fish row ID must belong to this fishing session' },
+          400,
+        );
       }
       return mockJsonResponse({ message: 'Not found' }, 404);
     });
@@ -316,77 +328,24 @@ describe('App - catch records UI', () => {
     render(<App />);
     await screen.findByText('43.0 kg');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit pike caught on 2026-04-12, record 10' }));
-    expect(screen.getByLabelText('Date')).toHaveValue('2026-04-12');
-    expect(screen.getByLabelText('Angler')).toHaveValue('Oleksii');
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    fillSessionFields({ anglerName: 'A', date: '2026-07-01', waterBodyType: 'lake', waterBodyName: 'L' });
+    fillRow(0, { fishCategory: 'predatory', fishSpecies: 'pike', fishCount: '1', totalWeightKg: '1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add fishing session' }));
 
-    fireEvent.change(screen.getByLabelText('Fish count'), { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByLabelText('Fish count')).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Add catch record' })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Edit pike caught on 2026-04-12, record 10' }));
-    fireEvent.change(screen.getByLabelText('Fish count'), { target: { value: '5' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add catch record' })).toBeInTheDocument());
-    expect(screen.getByLabelText('Fish count')).toHaveValue('');
+    expect(
+      await screen.findByText('Caught-fish row ID must belong to this fishing session'),
+    ).toBeInTheDocument();
   });
 
-  it('handles delete confirm/cancel and delete form-state rules', async () => {
-    let records = [
-      { id: 'a', caughtAt: '2026-06-01', anglerName: 'A', fishCategory: 'predatory' as const, fishSpecies: 'pike', fishCount: 1, totalWeightKg: 1 },
-      { id: 'b', caughtAt: '2026-05-01', anglerName: 'B', fishCategory: 'predatory' as const, fishSpecies: 'perch', fishCount: 1, totalWeightKg: 1 },
-    ];
-    const confirmSpy = vi.spyOn(window, 'confirm');
+  it('shows Submitting... and disables submit during unresolved create request', async () => {
+    let resolveCreate: ((value: Response) => void) | undefined;
     mockFetchByRoute((url, init) => {
       const method = init?.method ?? 'GET';
-      if (url.endsWith('/api/catch-records') && method === 'GET') return mockJsonResponse(records);
-      if (url.includes('/api/catch-records/') && method === 'DELETE') {
-        const id = url.split('/').pop()!;
-        records = records.filter((r) => r.id !== id);
-        return new Response(null, { status: 204 });
-      }
-      return mockJsonResponse({ message: 'Not found' }, 404);
-    });
-
-    render(<App />);
-    await screen.findByText('2.0 kg');
-
-    confirmSpy.mockReturnValueOnce(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete pike caught on 2026-06-01, record 1' }));
-    expect(screen.getByTestId('catch-record-a')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Edit pike caught on 2026-06-01, record 1' }));
-    confirmSpy.mockReturnValueOnce(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete perch caught on 2026-05-01, record 2' }));
-    await waitFor(() => expect(screen.queryByTestId('catch-record-b')).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument(); // editing another record preserved
-
-    confirmSpy.mockReturnValueOnce(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete pike caught on 2026-06-01, record 1' }));
-    await waitFor(() => expect(screen.getByText('No catch records yet')).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Add catch record' })).toBeInTheDocument();
-  });
-
-  it('shows save/delete failure messages and keeps list on failed mutation; refetch failure after success keeps list', async () => {
-    let records = [...seedRecords];
-    let getCount = 0;
-    const fetchMock = mockFetchByRoute((url, init) => {
-      const method = init?.method ?? 'GET';
-      if (url.endsWith('/api/catch-records') && method === 'GET') {
-        getCount += 1;
-        if (getCount === 2) return mockJsonResponse({ message: 'Internal server error' }, 500);
-        return mockJsonResponse(records);
-      }
-      if (url.endsWith('/api/catch-records') && method === 'POST') {
-        return mockJsonResponse({ message: 'Internal server error' }, 500);
-      }
-      if (url.includes('/api/catch-records/seed-1') && method === 'DELETE') {
-        records = records.filter((r) => r.id !== 'seed-1');
-        return new Response(null, { status: 204 });
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(seedSessions);
+      if (url.endsWith('/api/fishing-sessions') && method === 'POST') {
+        return new Promise<Response>((resolve) => {
+          resolveCreate = resolve;
+        });
       }
       return mockJsonResponse({ message: 'Not found' }, 404);
     });
@@ -394,18 +353,89 @@ describe('App - catch records UI', () => {
     render(<App />);
     await screen.findByText('43.0 kg');
 
-    fillForm({ caughtAt: '2026-06-23', anglerName: 'A', fishCategory: 'predatory', fishSpecies: 'pike', fishCount: '1', totalWeightKg: '1' });
-    fireEvent.click(screen.getByRole('button', { name: 'Add catch record' }));
-    expect(await screen.findByText('Could not save catch record. Please try again.')).toBeInTheDocument();
-    expect(screen.getByTestId('catch-record-seed-10')).toBeInTheDocument();
+    fillSessionFields({ anglerName: 'A', date: '2026-07-01', waterBodyType: 'lake', waterBodyName: 'L' });
+    fillRow(0, { fishCategory: 'predatory', fishSpecies: 'pike', fishCount: '1', totalWeightKg: '1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add fishing session' }));
+
+    const submittingButton = await screen.findByRole('button', { name: 'Submitting...' });
+    expect(submittingButton).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Add fishing session' })).not.toBeInTheDocument();
+
+    resolveCreate?.(
+      mockJsonResponse({
+        id: 'new-session',
+        anglerName: 'A',
+        date: '2026-07-01',
+        waterBodyType: 'lake',
+        waterBodyName: 'L',
+        caughtFish: [{ id: 'r1', fishCategory: 'predatory', fishSpecies: 'pike', fishCount: 1, totalWeightKg: 1 }],
+      }, 201),
+    );
+
+    await screen.findByRole('button', { name: 'Add fishing session' });
+  });
+
+  it('keeps previous data and shows Retry when post-mutation refetch fails', async () => {
+    let getCalls = 0;
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') {
+        getCalls += 1;
+        if (getCalls === 1) return mockJsonResponse(seedSessions);
+        if (getCalls === 2) throw new TypeError('Failed to fetch');
+        return mockJsonResponse(seedSessions);
+      }
+      if (url.endsWith('/api/fishing-sessions/seed-session-1') && method === 'DELETE') {
+        return new Response(null, { status: 204 });
+      }
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
 
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete carp caught on 2026-06-22, record 1' }));
-    expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument();
-    expect(screen.getAllByText('Could not load catch records').length).toBeGreaterThan(0);
-    expect(screen.getByTestId('catch-record-seed-10')).toBeInTheDocument(); // last rendered list retained
+    render(<App />);
+    await screen.findByText('43.0 kg');
+
+    fireEvent.click(within(screen.getByTestId('fishing-session-seed-session-1')).getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByText('Could not load fishing sessions')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByTestId('fishing-session-seed-session-1')).toBeInTheDocument();
     expect(screen.getByText('43.0 kg')).toBeInTheDocument();
-    const deleteCalls = fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE');
-    expect(deleteCalls).toHaveLength(1);
+    expect(screen.getByText('44')).toBeInTheDocument();
+  });
+
+  it('clears stale caught-fish row errors when a row is removed', async () => {
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse([]);
+      if (url.endsWith('/api/fishing-sessions') && method === 'POST') {
+        return mockJsonResponse({ field: 'caughtFish.1.fishCount', message: 'Fish count must be an integer of at least 1' }, 400);
+      }
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
+
+    render(<App />);
+    await screen.findByText('No fishing sessions yet');
+
+    const form = screen.getByRole('region', { name: 'Add fishing session' });
+    fireEvent.change(within(form).getByLabelText('Your name'), { target: { value: 'A' } });
+    fireEvent.change(within(form).getByLabelText('Date'), { target: { value: '2026-07-01' } });
+    fireEvent.change(within(form).getByLabelText('Water body type'), { target: { value: 'lake' } });
+    fireEvent.change(within(form).getByLabelText('Water body name'), { target: { value: 'L' } });
+    fireEvent.change(within(form).getByLabelText('Fish count', { selector: '#caughtFish-0-fishCount' }), { target: { value: '1' } });
+    fireEvent.change(within(form).getByLabelText('Total weight', { selector: '#caughtFish-0-totalWeightKg' }), { target: { value: '1' } });
+
+    fireEvent.click(within(form).getByRole('button', { name: 'Add another fish' }));
+    fireEvent.change(within(form).getByLabelText('Fish count', { selector: '#caughtFish-1-fishCount' }), { target: { value: '0' } });
+    fireEvent.change(within(form).getByLabelText('Total weight', { selector: '#caughtFish-1-totalWeightKg' }), { target: { value: '1' } });
+
+    fireEvent.click(within(form).getByRole('button', { name: 'Add fishing session' }));
+
+    expect(await within(form).findByText('Fish count must be an integer of at least 1')).toBeInTheDocument();
+
+    fireEvent.click(within(form).getByRole('button', { name: 'Remove caught-fish row 1' }));
+
+    expect(within(form).queryByText('Fish count must be an integer of at least 1')).not.toBeInTheDocument();
+    expect(document.getElementById('caughtFish-0-fishCount')).not.toHaveAttribute('aria-invalid', 'true');
   });
 });

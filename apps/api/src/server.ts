@@ -8,13 +8,13 @@ import express, {
   type Response,
 } from "express";
 import {
-  createCatchRecord,
-  deleteCatchRecord,
-  getCatchRecords,
-  updateCatchRecord,
-} from "./routes/catchRecords.ts";
+  createFishingSession,
+  deleteFishingSession,
+  getFishingSessions,
+  updateFishingSession,
+} from "./routes/fishingSessions.ts";
 import { StoreError } from "./store.ts";
-import { ValidationError } from "./validation/catchRecords.ts";
+import { ValidationError } from "./validation/fishingSessions.ts";
 
 interface PackageInfo {
   name: string;
@@ -72,10 +72,10 @@ app.get("/api/version", (_request, response) => {
   response.json({ name: packageInfo.name, version: packageInfo.version });
 });
 
-app.get("/api/catch-records", getCatchRecords);
-app.post("/api/catch-records", createCatchRecord);
-app.put("/api/catch-records/:id", updateCatchRecord);
-app.delete("/api/catch-records/:id", deleteCatchRecord);
+app.get("/api/fishing-sessions", getFishingSessions);
+app.post("/api/fishing-sessions", createFishingSession);
+app.put("/api/fishing-sessions/:id", updateFishingSession);
+app.delete("/api/fishing-sessions/:id", deleteFishingSession);
 
 app.use((_request, response) => {
   response.status(404).json({ message: "Not found" });

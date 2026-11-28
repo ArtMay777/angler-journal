@@ -13,6 +13,88 @@ Add a short entry for every significant decision: new endpoints, data model, sto
 
 ## Entries
 
+### 2026-11-28 — Stable caught-fish row IDs on PUT and D2 legacy backup collision
+
+- **Context:** Two implementation-blocking details remained after the Fishing journal redesign: how full-session `PUT` preserves caught-fish row identity, and what to do when D2 legacy migration finds an existing `store.legacy.json`.
+- **Decision:**
+  - **Stable caught-fish row IDs during full-session PUT:**
+    - `POST /api/fishing-sessions`: caught-fish row objects in `caughtFish` must not contain `id`; the server assigns UUIDs for the session and each row.
+    - `PUT /api/fishing-sessions/:id`: each `caughtFish` row may contain an optional read-only `id`.
+    - An existing row sent with its valid `id` keeps that `id` after editing, even if rows are reordered.
+    - A row without `id` is a new row and receives a new UUID.
+    - An existing stored row omitted from the `PUT` payload is removed.
+    - The session `id` from the URL remains unchanged. The request body must not contain session-level `id`.
+    - IDs are never displayed or editable in the UI. The frontend may include existing caught-fish row IDs in the `PUT` payload as internal read-only data.
+  - **PUT nested row `id` validation:** use dot/index paths and these exact messages:
+    - `Caught-fish row ID is invalid`
+    - `Caught-fish row ID must belong to this fishing session`
+    - `Caught-fish row ID must not be duplicated`
+  - Reject `id` in `POST` caught-fish rows as an unexpected field (`400 { "field": "body", "message": "Unexpected field: id" }`, or ASCII-alphabetically first unknown field when several are present at that row object level).
+  - **Legacy backup collision (D2 refinement):**
+    - When D2 migration detects the old store shape (`{ "catchRecords", "fishingTrips" }`), first try to move `store.json` to `store.legacy.json`.
+    - If that backup already exists, never overwrite it.
+    - Use the first free numbered backup name: `store.legacy.1.json`, then `store.legacy.2.json`, and so on.
+    - After a successful backup, seed the new canonical store from `data/seed.json`.
+  - **Test expectations:** POST rejects row `id` as unexpected field; PUT accepts optional row `id`, preserves valid existing row IDs across edits/reordering, assigns UUIDs to rows without `id`, removes omitted stored rows, rejects invalid/non-belonging/duplicated row IDs with exact messages/paths, and keeps session URL `id` unchanged. D2 moves legacy store to `store.legacy.json` when free; if occupied, uses first free numbered backup without overwriting any existing backup; after successful backup seeds new canonical store from `data/seed.json`; original legacy data remains preserved.
+- **Alternatives:** Regenerating all row IDs on every PUT (rejected: breaks stable row identity and complicates future diffing/auditing); matching rows by array index only (rejected: ambiguous under reorder/add/remove); overwriting existing `store.legacy.json` or failing on collision (rejected: risks data loss or blocks recovery; numbered backups are non-destructive).
+- **Consequences:** API validation, store update logic, frontend edit payloads, and tests must handle optional PUT row IDs. Store migration logic must probe backup names deterministically. Documentation and tests are explicit; implementation is slightly more complex but preserves identity and legacy data safely.
+
+### 2026-11-28 — Fishing journal redesign architecture (supersedes catch-record/fishing-trip model)
+
+- **Context:** `docs/requirements.md`, `docs/glossary.md`, and `data/seed.json` were redesigned from Catch records/Fishing trips to one Fishing journal flow: Fishing sessions with shared session fields and one or more caught-fish rows. Architecture needed to define the replacement API/store/UI/E2E contracts before implementation.
+- **Decision:**
+  - **Canonical store (A1):** Replace the canonical store with `{ "fishingSessions": FishingSession[] }`. Do not keep `catchRecords` or `fishingTrips` in the canonical model.
+  - **API/endpoints (B1, endpoint naming, PUT semantics, old endpoints):** Use whole-session CRUD only: `GET /api/fishing-sessions`, `POST /api/fishing-sessions`, `PUT /api/fishing-sessions/:id`, `DELETE /api/fishing-sessions/:id`. `POST` and `PUT` accept complete Fishing session payloads with nested `caughtFish` rows. `POST` row objects must not contain `id`. `PUT` fully replaces one Fishing session's editable content and row composition; each row may include an optional read-only `id` for an existing row in that session. A valid existing row `id` keeps its ID after editing/reordering, a row without `id` gets a new UUID, and an omitted stored row is removed. Session `id` remains unchanged. No separate caught-fish endpoints. Remove old `/api/catch-records` and `/api/fishing-trips` endpoints; do not retain temporary compatibility endpoints.
+  - **IDs (C1):** The API assigns stable IDs. New Fishing session and caught-fish row IDs use `crypto.randomUUID()`. Seed IDs are deterministic and readable, for example `seed-session-1` and `seed-session-1-fish-1`. Session IDs are stable for the lifetime of the session. Caught-fish row IDs are globally unique across the store and stable for the lifetime of the row: on `PUT`, a valid existing row `id` keeps its ID after editing/reordering, a row without `id` receives a new UUID, and an omitted stored row is removed. IDs are never displayed or editable in the UI.
+  - **Legacy store migration (D2):** On detecting the old local `{ "catchRecords", "fishingTrips" }` store shape, first try to move `store.json` aside as `store.legacy.json`. If `store.legacy.json` already exists, never overwrite it; use the first free numbered backup name: `store.legacy.1.json`, then `store.legacy.2.json`, and so on. After a successful backup, initialize a new store from the new `data/seed.json`. Do not silently invent water body data. New-shaped stores remain validated normally. Invalid/corrupt new-shaped stores return the safe `500 { "message": "Internal server error" }`.
+  - **Validation (E1a):** Backend validation is authoritative and validates the complete nested request body. Use dot/index field paths for row errors, for example `caughtFish.0.fishSpecies`. Validate shared session fields first, then `caughtFish` rows in array order. Reject unknown fields and require at least one caught-fish row. `400` responses keep the shape `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
+  - **Frontend (F1):** One Fishing journal screen with a session form and dynamic caught-fish rows. It is one user flow, not separate Fishing trips/Catch records sections. “Add another fish” appends a row; the final remaining row cannot be removed. Filter option B applies: an active Fish category filter shows only matching caught-fish rows inside shown sessions; a session is shown only if it contains at least one matching row; Catch statistics operate on visible caught-fish rows.
+  - **E2E (G1):** Replace the old E2E scenario with one sequential, isolated Fishing journal scenario. Preserve the existing Playwright isolation harness (ports `3101`/`5174`, `workers: 1`, no reuse, isolated `DATA_DIR`, Node fs cleanup before spawn/global setup/global teardown).
+  - **Field name:** Use request/response field name `caughtFish` for caught-fish rows.
+- **Alternatives:** Keeping old collections/dual-model/facade (rejected: conflicts with redesign and adds complexity); row subresources or command-style API (rejected: poor fit for whole-session form/save); client temp IDs or index-based rows (rejected: unnecessary or unstable); preserving legacy data by inventing water body defaults (rejected: silently invents required data); schema library or frontend-heavy validation (rejected: new dep/unnecessary or unsafe); split/multi-spec E2E (rejected: less deterministic for single isolated store).
+- **Consequences:** Existing catch-record/fishing-trip architecture, endpoints, types, validation, store compatibility behavior, UI, and E2E must be replaced by the Fishing session model. Old local stores with the legacy shape are preserved as `store.legacy.json` but not migrated into the new canonical model. Exact validation message strings and delete confirmation copy were finalized by the 2026-11-28 follow-up decision below. This decision supersedes conflicting earlier Catch record/Fishing trip decisions.
+
+### 2026-11-28 — Fishing journal final validation, delete confirmation, and row ID uniqueness
+
+- **Context:** After the Fishing journal redesign decision, three implementation-blocking details remained open: exact validation/error messages, exact Fishing session delete confirmation copy, and whether caught-fish row IDs must be globally unique.
+- **Decision:**
+  - **Caught-fish row ID uniqueness:** Use globally unique IDs for all caught-fish rows across the entire store, not only within one Fishing session. New rows use `crypto.randomUUID()`; seed rows use deterministic readable IDs that are unique across the store.
+  - **Delete confirmation:** Use this exact Fishing session delete confirmation text: `Delete this fishing session? All caught-fish rows inside it will be deleted.`
+  - **Validation/error catalogue:** Use the exact message catalogue below. Keep `400` shape `{ "field": "<field name>", "message": "<human-readable explanation>" }` and keep dot/index nested field paths, for example `caughtFish.0.fishSpecies`.
+    - **Whole-body messages:** `Invalid JSON`; `Invalid request body`; `Unexpected field: <field name>`.
+    - **Shared Fishing session fields:** `Your name is required`; `Your name must be a string`; `Your name must be 100 characters or fewer`; `Date is required`; `Date must be a valid date`; `Date cannot be in the future`; `Water body type must be pond, river, or lake`; `Water body name is required`; `Water body name must be a string`; `Water body name must be 100 characters or fewer`.
+    - **`caughtFish`:** `Caught fish must be an array`; `At least one caught-fish row is required`; `Caught-fish row must be an object`.
+    - **Caught-fish-row field messages:** `Fish category must be predatory or non-predatory`; `Fish species is required`; `Fish species must be a string`; `Fish species must be 100 characters or fewer`; `Fish species does not match the selected category`; `Fish count must be an integer of at least 1`; `Total weight must be a number greater than 0`; `Total weight can have at most two decimal places`.
+- **Alternatives:** Row IDs unique only within a session (rejected: weaker invariant, harder global reasoning/testing); different delete-confirmation wording (rejected: exact copy needed for tests/UI); leaving message strings to implementation (rejected: non-deterministic tests and UI).
+- **Consequences:** Backend validation, frontend inline error mapping, store validation, and tests can assert exact strings/paths. Store validation must reject duplicate caught-fish row IDs anywhere in the store. Requirements open question §7 is resolved for the Fishing journal redesign.
+
+### 2026-11-28 — Final Fishing trips architecture clarifications
+
+- **Superseded note:** Historical context only. Superseded by the 2026-11-28 Fishing journal redesign decisions above; Catch record/Fishing trip concepts are not part of the current Fishing journal API/UI.
+- **Context:** Implementation-ready details remained open after the initial Fishing trips architecture decision: Fishing trip row controls, Note request representation, and post-mutation refetch scope.
+- **Decision:**
+  - **Fishing trip row controls:** Visible labels are `Edit` and `Delete`. Accessible names are `Edit fishing trip <Fishing spot> on <Date>, trip <n>` and `Delete fishing trip <Fishing spot> on <Date>, trip <n>`, where `<n>` is the 1-based ordinal position in the currently displayed Fishing trips list. Each row has test-only `data-testid="fishing-trip-<id>"`.
+  - **Fishing trip Note request contract:** `POST`/`PUT /api/fishing-trips` accept `note` as omitted, `null`, an empty string, or a whitespace-only string to mean no note. Store and return no note as an omitted field.
+  - **Post-mutation refetch:** After any successful Catch record or Fishing trip mutation, refetch both Catch records and Fishing trips so lists, assignments, and attached counts remain consistent.
+- **Alternatives:** Leaving row naming/test ids implicit (rejected: ambiguous tests/accessibility); rejecting `null`/empty/whitespace note inputs (rejected: less forgiving contract, approved explicit behavior); refetching only affected resource (rejected: can leave counts/assignment displays stale).
+- **Consequences:** Frontend tests can target Fishing trip rows deterministically; backend validation accepts the approved no-note representations; UI data stays consistent after every mutation at the cost of an extra refetch.
+
+### 2026-11-28 — Fishing trips and catch-record assignment architecture decisions
+
+- **Superseded note:** Historical context only. Superseded by the 2026-11-28 Fishing journal redesign decisions above; Catch record/Fishing trip concepts are not part of the current Fishing journal API/UI.
+- **Context:** `docs/requirements.md` now includes Stories 6–8 for Fishing trips and optional Catch record assignment. The existing architecture covered catch records only and needed explicit contracts for API shape, store compatibility, UI, E2E, and deletion behavior.
+- **Decision:**
+  - **Catch record `fishingTripId` contract:** `POST` and `PUT /api/catch-records` accept `fishingTripId` as an optional seventh field after `totalWeightKg`. It may be omitted or `null` to mean unassigned / "No trip". When unassigned, `fishingTripId` is omitted from stored Catch records and API responses. If present and non-null, it must be a string referencing an existing Fishing trip.
+  - **Exact validation/error messages:** `Date is required`; `Date must be a valid date`; `Date cannot be in the future`; `Fishing spot is required`; `Fishing spot must be a string`; `Fishing spot must be 100 characters or fewer`; `Note must be a string`; `Note must be 500 characters or fewer`; invalid or nonexistent `fishingTripId`: `Fishing trip must reference an existing fishing trip`; missing Fishing trip `404`: `{ "message": "Fishing trip not found" }`.
+  - **Fishing trip delete confirmation:** Use the exact confirmation `Delete this fishing trip? Attached catch records will become unassigned.`
+  - **UI layout:** Keep one page. Put the Fishing trips section above Catch records. Add a `Fishing trip` column in Catch records before `Actions`.
+  - **E2E:** Extend the existing single isolated Playwright E2E scenario with Fishing trip steps while preserving all current assertions and isolation behavior.
+  - **Store compatibility:** Existing local stores must stay usable. Missing `fishingTrips` normalizes to an empty list, and missing `fishingTripId` means unassigned. Never delete existing data. Persist the normalized new shape on a later write.
+  - **Trip delete atomicity:** Deleting a Fishing trip and unassigning all its attached Catch records must happen in one queued store write.
+  - **Duplicate trips/selector:** Allow duplicate Fishing trips. In the Catch record form selector, display each option as `Fishing spot — Date` without extra duplicate rules.
+- **Alternatives:** Requiring `fishingTripId` on every catch record (rejected: breaks existing records/clients); storing `null` for unassigned records/responses (rejected: approved contract omits unassigned field); deleting attached catch records when a trip is deleted (rejected: requirements require unassign); separate details page or multi-page UI (rejected: out of scope / approved one-page layout); separate E2E scenario (rejected: approved single isolated scenario extension).
+- **Consequences:** Architecture, API, store validation, frontend, and tests must be updated for the new entity and optional assignment. Old local `store.json` files remain readable. Trip deletion is atomic and preserves catch records. UI/E2E contracts are explicit and testable. This decision supersedes the earlier “Fishing trips remain future work” note where it conflicts.
+
 ### 2026-11-26 — User-facing catch date label renamed to Date
 
 - **Context:** The user-facing label `Caught at` was confusing because the form collects only a calendar date. `docs/requirements.md` and `docs/glossary.md` were updated to use `Date` as the visible term while keeping the API/data property name `caughtAt`.
@@ -155,7 +237,8 @@ Add a short entry for every significant decision: new endpoints, data model, sto
 
 ### 2026-11-25 — Fishing trips remain future work
 
-- **Context:** `docs/features/fishing-trips-and-spots.md` plans a Fishing Trip entity and catch records assigned to trips, but the feature is explicitly out of MVP scope.
+- **Context:** `docs/features/fishing-trips-and-spots.md` plans a Fishing Trip entity and catch records assigned to trips, but the feature was explicitly out of MVP scope at the time.
 - **Decision:** The store design allows a later `fishingTrips` collection and an optional `tripId` on a catch record. Fishing trips, fishing spots, and trip assignment are not implemented in the MVP.
 - **Alternatives:** Building the relationship now (adds unrequested work to the MVP), using a fixed record shape that cannot accept new fields (would require rewriting stored data later).
 - **Consequences:** Adding the collection and optional field later does not invalidate existing catch records; current catch records are unassigned to any trip; API and UI work for trips stays a separate task.
+- **Superseded (2026-11-28):** Fishing trips and optional Catch record assignment are now in scope per `docs/requirements.md` Stories 6–8 and the 2026-11-28 architecture decision above. The field name is `fishingTripId` (not `tripId`).

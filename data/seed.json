@@ -1,84 +1,104 @@
 {
-  "catchRecords": [
+  "fishingSessions": [
     {
       "anglerName": "Oleksii",
-      "caughtAt": "2026-04-12",
-      "fishCategory": "predatory",
-      "fishSpecies": "pike",
-      "fishCount": 2,
-      "totalWeightKg": 3.4
+      "date": "2026-05-03",
+      "waterBodyType": "lake",
+      "waterBodyName": "Lake Svityaz",
+      "caughtFish": [
+        {
+          "fishCategory": "predatory",
+          "fishSpecies": "pike",
+          "fishCount": 2,
+          "totalWeightKg": 3.4
+        },
+        {
+          "fishCategory": "predatory",
+          "fishSpecies": "perch",
+          "fishCount": 7,
+          "totalWeightKg": 1.6
+        }
+      ]
     },
     {
       "anglerName": "Andrii",
-      "caughtAt": "2026-04-19",
-      "fishCategory": "non-predatory",
-      "fishSpecies": "carp",
-      "fishCount": 3,
-      "totalWeightKg": 5.8
-    },
-    {
-      "anglerName": "Oleksii",
-      "caughtAt": "2026-05-03",
-      "fishCategory": "predatory",
-      "fishSpecies": "perch",
-      "fishCount": 7,
-      "totalWeightKg": 1.6
+      "date": "2026-05-17",
+      "waterBodyType": "river",
+      "waterBodyName": "Dnipro River",
+      "caughtFish": [
+        {
+          "fishCategory": "non-predatory",
+          "fishSpecies": "carp",
+          "fishCount": 3,
+          "totalWeightKg": 5.8
+        },
+        {
+          "fishCategory": "predatory",
+          "fishSpecies": "zander",
+          "fishCount": 1,
+          "totalWeightKg": 2.1
+        }
+      ]
     },
     {
       "anglerName": "Maksym",
-      "caughtAt": "2026-05-10",
-      "fishCategory": "non-predatory",
-      "fishSpecies": "crucian carp",
-      "fishCount": 12,
-      "totalWeightKg": 4.2
-    },
-    {
-      "anglerName": "Andrii",
-      "caughtAt": "2026-05-17",
-      "fishCategory": "predatory",
-      "fishSpecies": "zander",
-      "fishCount": 1,
-      "totalWeightKg": 2.1
+      "date": "2026-06-08",
+      "waterBodyType": "lake",
+      "waterBodyName": "Lake Synevyr",
+      "caughtFish": [
+        {
+          "fishCategory": "non-predatory",
+          "fishSpecies": "crucian carp",
+          "fishCount": 12,
+          "totalWeightKg": 4.2
+        },
+        {
+          "fishCategory": "non-predatory",
+          "fishSpecies": "silver carp",
+          "fishCount": 2,
+          "totalWeightKg": 8.6
+        }
+      ]
     },
     {
       "anglerName": "Ihor",
-      "caughtAt": "2026-05-24",
-      "fishCategory": "non-predatory",
-      "fishSpecies": "bream",
-      "fishCount": 6,
-      "totalWeightKg": 3.7
+      "date": "2026-06-15",
+      "waterBodyType": "pond",
+      "waterBodyName": "Forest Pond",
+      "caughtFish": [
+        {
+          "fishCategory": "non-predatory",
+          "fishSpecies": "bream",
+          "fishCount": 6,
+          "totalWeightKg": 3.7
+        },
+        {
+          "fishCategory": "predatory",
+          "fishSpecies": "perch",
+          "fishCount": 9,
+          "totalWeightKg": 2.3
+        }
+      ]
     },
     {
       "anglerName": "Oleksii",
-      "caughtAt": "2026-06-01",
-      "fishCategory": "predatory",
-      "fishSpecies": "pike",
-      "fishCount": 1,
-      "totalWeightKg": 4.9
-    },
-    {
-      "anglerName": "Maksym",
-      "caughtAt": "2026-06-08",
-      "fishCategory": "non-predatory",
-      "fishSpecies": "silver carp",
-      "fishCount": 2,
-      "totalWeightKg": 8.6
-    },
-    {
-      "anglerName": "Ihor",
-      "caughtAt": "2026-06-15",
-      "fishCategory": "predatory",
-      "fishSpecies": "perch",
-      "fishCount": 9,
-      "totalWeightKg": 2.3
-    },
-    {
-      "anglerName": "Andrii",
-      "caughtAt": "2026-06-22",
-      "fishCategory": "non-predatory",
-      "fishSpecies": "carp",
-      "fishCount": 1,
-      "totalWeightKg": 6.4
+      "date": "2026-06-22",
+      "waterBodyType": "river",
+      "waterBodyName": "Pivdennyi Buh",
+      "caughtFish": [
+        {
+          "fishCategory": "predatory",
+          "fishSpecies": "pike",
+          "fishCount": 1,
+          "totalWeightKg": 4.9
+        },
+        {
+          "fishCategory": "non-predatory",
+          "fishSpecies": "carp",
+          "fishCount": 1,
+          "totalWeightKg": 6.4
+        }
+      ]
     }
   ]
 }

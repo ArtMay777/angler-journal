@@ -1,6 +1,6 @@
 # Product Requirements
 
-> > **Status:** MVP requirements ready
+> > **Status:** MVP — Fishing journal redesign requirements ready
 
 This file describes **what** your application must do. AI agents read it before planning or implementing anything (it is loaded automatically through `opencode.jsonc`), so clear requirements lead to better code. Write it in English.
 
@@ -18,96 +18,125 @@ Keep **how** it is built (technical decisions) in `docs/architecture/` (see `doc
 
 ## 1. Product overview
 
-Angler Journal is a web application for recording fishing catches. It helps amateur anglers keep a history of their catches, filter records by fish category, and review their total fish count and weight.
+Angler Journal is a web application for recording fishing sessions in one Fishing journal flow. It helps amateur anglers save a Fishing session with shared session details and one or more caught-fish rows, review their sessions, filter caught-fish rows by Fish category, and review total fish count and total weight.
 
 ## 2. Users
 
-Amateur anglers who want to record and review their fishing catches.
+Amateur anglers who want to record and review their fishing sessions and catches.
 
 ## 3. User stories
 
-1. As an amateur angler, I want to view all catch records so that I can review my fishing history.
-2. As an amateur angler, I want to add a catch record with its date, my name, fish category, fish species, count, and total weight so that I can save my result.
-3. As an amateur angler, I want to edit or delete a catch record so that I can correct mistakes or remove an accidental entry.
-4. As an amateur angler, I want to filter catch records by fish category so that I can focus on predatory or non-predatory fish.
-5. As an amateur angler, I want to view catch statistics so that I can see my total fish count and total weight.
+1. As an amateur angler, I want to view all Fishing sessions so that I can review my fishing history.
+2. As an amateur angler, I want to create a Fishing session with Your name, Date, Water body type, Water body name, and at least one caught-fish row so that I can save one outing without repeating shared details.
+3. As an amateur angler, I want to add another caught-fish row while creating or editing a Fishing session so that I can record multiple kinds of fish from the same outing.
+4. As an amateur angler, I want to edit or delete a Fishing session so that I can correct mistakes or remove an outing.
+5. As an amateur angler, I want to filter by Fish category so that I can focus on predatory or non-predatory fish across all Fishing sessions.
+6. As an amateur angler, I want to view Catch statistics so that I can see my total fish count and total weight for caught-fish rows in view.
 
 ## 4. Scope
 
-### In scope (MVP)
+### In scope
 
-- Display a list of catch records.
-- Add a catch record with a date, angler name, fish category, fish species, fish count, and total weight.
-- Edit or delete an existing catch record.
-- Filter catch records by fish category.
-- Display total fish count and total weight.
+- One Fishing journal flow (not separate Fishing trips and Catch records workflows).
+- Create, view, edit, and delete whole Fishing sessions.
+- Shared Fishing session fields entered once: Your name, Date, Water body type, Water body name.
+- One or more caught-fish rows per Fishing session; each row contains Fish category, Fish species, Fish count, and Total weight.
+- “Add another fish” action to add a caught-fish row without re-entering shared session fields.
+- Remove a caught-fish row while creating or editing a Fishing session, except the final remaining row.
+- Fish category filter across caught-fish rows in all Fishing sessions.
+- Catch statistics across caught-fish rows in all Fishing sessions currently in view.
+- With an active Fish category filter, show only caught-fish rows matching that category inside each shown Fishing session; show a Fishing session only if it contains at least one matching row; Catch statistics include only matching rows.
+- Deleting a Fishing session requires clear confirmation and deletes all caught-fish rows inside it.
 
 ### Out of scope
 
 - User accounts, registration, and authentication.
-- [Fishing trips and fishing spot tracking](features/fishing-trips-and-spots.md).
 - Catch photos.
 - Weather forecasts or external weather APIs.
 - Automatic fishing predictions or recommendations.
 - Sharing records between users or a mobile application.
+- A separate Fishing session details page.
+- Note field on Fishing sessions.
+- “No trip”, unassigned catches, or assigning catches between sessions.
+- Water body types other than Pond, River, and Lake.
 
 ## 5. Acceptance criteria
 
-### Story 1 — View all catch records
+### Story 1 — View all Fishing sessions
 
-- Given catch records are loading, when the angler opens Angler Journal, then a brief loading message is shown while the data is fetched.
-- Given the 10 catch records from `data/seed.json` are loaded, when the angler opens Angler Journal, then all 10 catch records are listed with their Date, Angler, Fish category, Fish species, Fish count, and Total weight (displayed with one decimal place and “ kg”), ordered by Date descending; if Date is equal, ordered by Catch record ID ascending. Catch record IDs are not shown as a user-facing field.
-- Given loading catch records fails because the API is unreachable or the stored data is invalid, when the angler opens Angler Journal, then the message “Could not load catch records” is shown with a Retry button. Selecting Retry attempts to load catch records again.
-- Given no catch records exist, when the angler opens Angler Journal, then the message "No catch records yet" is shown instead of a list.
+- Given Fishing sessions are loading, when the angler opens Angler Journal, then a brief loading message is shown while the data is fetched.
+- Given the Fishing sessions from `data/seed.json` are loaded and no Fish category filter is active, when the angler opens Angler Journal, then all Fishing sessions are listed in one Fishing journal flow, ordered by Date descending; if Date is equal, ordered by Fishing session ID ascending. Each Fishing session shows Your name, Date, Water body type, Water body name, and its caught-fish rows. Fishing session IDs and caught-fish row IDs are never shown as user-facing fields.
+- Given a Fishing session contains multiple caught-fish rows, when the angler views that session, then all caught-fish rows are shown under the same shared session fields (Your name, Date, Water body type, Water body name) without repeating shared field entry.
+- Given loading Fishing sessions fails because the API is unreachable or the stored data is invalid, when the angler opens Angler Journal, then the message "Could not load fishing sessions" is shown with a Retry button. Selecting Retry attempts to load Fishing sessions again.
+- Given no Fishing sessions exist, when the angler opens Angler Journal, then the message "No fishing sessions yet" is shown instead of a list.
 
-### Story 2 — Add a catch record
+### Story 2 — Create a Fishing session
 
-- Given valid values (Date `2026-04-12`, Angler "Oleksii", Fish category `predatory`, Fish species "pike", Fish count 2, Total weight 3.4), when the angler submits the form, then a new catch record with those values appears in the list in the defined order and catch statistics increase by 2 fish and 3.4 kg. Leading and trailing spaces in Angler and Fish species are trimmed before validation and storage; if trimming makes either value empty, the submission is invalid.
-- Given a catch record with identical values in all fields (after trimming for Angler and Fish species) already exists, when the angler submits the same values again, then both catch records are listed.
-- Given a required field is empty, or Angler or Fish species is empty after trimming (including when it contains only spaces), when the angler submits the form, then an inline error shows the API message for that field, no catch record is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
-- Given Angler or Fish species is longer than 100 characters, when the angler submits the form, then an inline error shows the API message for that field, no catch record is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
-- Given Fish species "perch" with Fish category `non-predatory`, when the angler submits the form, then an inline error shows the API message for Fish species, no catch record is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
-- Given Fish count 0 or a non-integer, Total weight 0, a negative value, or more than two decimal places, or a Date that is not a real `YYYY-MM-DD` date or is in the future (rejected using the server’s current UTC calendar date), when the angler submits the form, then an inline error shows the API message for that field, no catch record is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
-- Given a Fish category filter is active and the new catch record’s Fish category does not match that filter, when the angler submits valid values, then the catch record is saved successfully but is not shown in the current filtered list; catch statistics continue to reflect only the active filter until the filter changes.
+- Given valid shared session values (Your name "Oleksii", Date `2026-04-12`, Water body type `Lake`, Water body name "Lake Svityaz") and one valid caught-fish row (Fish category `predatory`, Fish species "pike", Fish count 2, Total weight 3.4), when the angler submits the form, then a new Fishing session appears in the list in the defined order with those values, and Catch statistics increase by 2 fish and 3.4 kg.
+- Given the angler is creating a Fishing session, when the angler enters Your name, Date, Water body type, and Water body name, then those shared session fields are entered once for the session and apply to every caught-fish row in that session.
+- Given a Fishing session with identical values already exists, when the angler submits the same values again, then both Fishing sessions are listed.
+- Given a required shared session field is empty, or Your name or Water body name is empty after trimming (including when it contains only spaces), when the angler submits the form, then an inline error shows the API message for that field, no Fishing session is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
+- Given Your name or Water body name is longer than 100 characters, or Date is not a real `YYYY-MM-DD` date or is in the future (rejected using the server’s current UTC calendar date), or Water body type is not `pond`, `river`, or `lake`, when the angler submits the form, then an inline error shows the API message for that field, no Fishing session is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
+- Given a caught-fish row required field is empty, or Fish species is empty after trimming (including when it contains only spaces), when the angler submits the form, then an inline error shows the API message for that caught-fish row field, no Fishing session is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
+- Given Fish species "perch" with Fish category `non-predatory`, when the angler submits the form, then an inline error shows the API message for Fish species, no Fishing session is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
+- Given Fish count 0 or a non-integer, or Total weight 0, a negative value, or more than two decimal places, when the angler submits the form, then an inline error shows the API message for that caught-fish row field, no Fishing session is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
+- Given a Fishing session has no caught-fish rows, when the angler submits the form, then an inline error shows the API message for caught-fish rows, no Fishing session is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
 
-### Story 3 — Edit or delete a catch record
+### Story 3 — Add or remove caught-fish rows in a session
 
-- Given a catch record, when the angler opens its edit form, then the editable fields (Date, Angler, Fish category, Fish species, Fish count, Total weight) are prefilled with that catch record’s current values. The Catch record ID is never shown and cannot be edited.
-- Given a catch record, when the angler changes any editable field to valid values (leading and trailing spaces in Angler and Fish species are trimmed before validation and storage; trimming to empty is invalid) — including a different Fish category with a matching Fish species — and saves, then only that catch record is updated, and the list and catch statistics update immediately. The API identifies the record by its Catch record ID.
-- Given a catch record, when the angler saves an invalid value (for example Fish count 0, Total weight 0 or more than two decimal places, or a Date in the future rejected by the server’s current UTC calendar date), then an inline error shows the API message for that field, that catch record remains unchanged, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
-- Given a catch record, when the angler chooses to delete it and confirms, then that catch record is removed (deleted via the API by its Catch record ID), other catch records are unchanged, and the list and catch statistics update immediately.
-- Given a catch record, when the angler chooses to delete it and cancels the confirmation, then no catch record is removed.
-- Given only one catch record remains, when the angler deletes it and confirms, then "No catch records yet" is shown and catch statistics show 0 fish and 0.0 kg.
-- Given a Fish category filter is active and the edited catch record’s Fish category no longer matches that filter, when the angler saves valid changes, then the catch record is updated successfully but is not shown in the current filtered list; catch statistics continue to reflect only the active filter until the filter changes.
+- Given the angler is creating or editing a Fishing session with at least one caught-fish row, when the angler clicks "Add another fish", then a new caught-fish row is added to that session form without clearing or re-entering Your name, Date, Water body type, or Water body name.
+- Given a Fishing session form has more than one caught-fish row, when the angler removes one caught-fish row, then only that row is removed from the form and the shared session fields and remaining rows are unchanged.
+- Given a Fishing session form has exactly one caught-fish row, when the angler attempts to remove that row, then the row remains and the UI prevents removal of the final remaining caught-fish row.
+- Given the angler submits a Fishing session with zero caught-fish rows, when the API validates the request, then it responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }` and no Fishing session is created or updated.
 
-### Story 4 — Filter catch records by fish category
+### Story 4 — Edit or delete a Fishing session
 
-- Given the 10 catch records from `data/seed.json` are loaded and no Fish category filter is active (All is selected by default after a page reload), when the angler uses the Fish category filter dropdown to select Predatory, then only the five predatory catch records are listed and catch statistics show 20 fish and 14.3 kg.
-- Given the 10 catch records from `data/seed.json` are loaded, when the angler uses the Fish category filter dropdown to select Non-predatory, then only the five non-predatory catch records are listed and catch statistics show 24 fish and 28.7 kg.
-- Given an active Fish category filter, when the angler selects All in the Fish category filter dropdown, then all catch records are listed and catch statistics cover all catch records. No filter persistence is required across page reloads (All is selected after reload).
-- Given no catch record has the selected Fish category, when that filter is applied, then "No records in this fish category" is shown and catch statistics show 0 fish and 0.0 kg.
+- Given a Fishing session, when the angler opens its edit form, then Your name, Date, Water body type, Water body name, and all caught-fish rows are prefilled with current values. Fishing session ID and caught-fish row IDs are never shown and cannot be edited.
+- Given a Fishing session, when the angler changes shared session fields and/or adds, edits, or removes caught-fish rows to valid values and saves, then that Fishing session is updated, the list and Catch statistics update immediately, and shared session fields remain shared across all caught-fish rows in that session.
+- Given a Fishing session with exactly one caught-fish row, when the angler edits that row or shared session fields to valid values and saves, then the Fishing session is updated and still contains at least one caught-fish row.
+- Given a Fishing session, when the angler saves invalid values, then an inline error shows the API message for the invalid field, that Fishing session remains unchanged, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
+- Given a Fishing session, when the angler chooses to delete it, then a clear confirmation explains that deleting the Fishing session will delete all caught-fish rows inside it. If the angler confirms, the Fishing session and all its caught-fish rows are removed, and the list and Catch statistics update immediately.
+- Given a Fishing session, when the angler chooses to delete it and cancels the confirmation, then no Fishing session or caught-fish row is removed.
+- Given only one Fishing session remains, when the angler deletes it and confirms, then "No fishing sessions yet" is shown and Catch statistics show 0 fish and 0.0 kg.
 
-### Story 5 — View catch statistics
+### Story 5 — Filter by Fish category
 
-- Given the 10 catch records from `data/seed.json` and no Fish category filter, when the angler views catch statistics, then total fish count is 44 and total weight is shown as 43.0 kg.
-- Given an active Fish category filter, when the angler views catch statistics, then the totals cover only the catch records matching that filter.
-- Given catch records whose Total weight sums to 3.46 kg, when the angler views catch statistics, then total weight is shown as 3.5 kg.
-- Given no catch records, or no catch records matching the active Fish category filter, when the angler views catch statistics, then 0 fish and 0.0 kg are shown.
-- Given a catch record is added, edited, or deleted, when the change is saved, then catch statistics update immediately.
+- Given the Fishing sessions from `data/seed.json` are loaded and no Fish category filter is active (All is selected by default after a page reload), when the angler selects Predatory, then only Fishing sessions containing at least one predatory caught-fish row are shown, only predatory caught-fish rows are shown inside those sessions, and Catch statistics include only predatory caught-fish rows: 20 fish and 14.3 kg.
+- Given the Fishing sessions from `data/seed.json` are loaded, when the angler selects Non-predatory, then only Fishing sessions containing at least one non-predatory caught-fish row are shown, only non-predatory caught-fish rows are shown inside those sessions, and Catch statistics include only non-predatory caught-fish rows: 24 fish and 28.7 kg.
+- Given an active Fish category filter, when the angler selects All, then all Fishing sessions are shown, all caught-fish rows are shown, and Catch statistics include all caught-fish rows across all Fishing sessions. No filter persistence is required across page reloads (All is selected after reload).
+- Given no caught-fish row matches the selected Fish category, when that filter is applied, then "No fishing sessions in this fish category" is shown and Catch statistics show 0 fish and 0.0 kg.
+- Given an active Fish category filter and a Fishing session contains both matching and non-matching caught-fish rows, when the angler views that session, then the session is shown because it contains a matching row, only matching caught-fish rows are shown inside that session, and Catch statistics include only matching rows.
+
+### Story 6 — View Catch statistics
+
+- Given the Fishing sessions from `data/seed.json` and no Fish category filter, when the angler views Catch statistics, then total fish count is 44 and total weight is shown as 43.0 kg.
+- Given an active Fish category filter, when the angler views Catch statistics, then the totals include only caught-fish rows matching that filter across all Fishing sessions in view.
+- Given caught-fish rows whose Total weight sums to 3.46 kg, when the angler views Catch statistics, then total weight is shown as 3.5 kg.
+- Given no Fishing sessions, or no caught-fish rows matching the active Fish category filter, when the angler views Catch statistics, then 0 fish and 0.0 kg are shown.
+- Given a Fishing session is added, edited, or deleted, when the change is saved, then Catch statistics update immediately.
 
 ## 6. Data
 
-### Catch record
+### Fishing session
 
-The MVP stores one entity: Catch record. The 10 examples in `data/seed.json` use these fields, except for Catch record ID, which the API assigns when it initializes the store from the seed data.
+`data/seed.json` contains Fishing session examples. The 10 existing seeded caught-fish examples are preserved (same fish values where possible) and grouped into sensible Fishing sessions with representative water body data. The API assigns Fishing session IDs and caught-fish row IDs when initializing the store from seed data.
 
 | Field | Type | Required | Validation rules |
 | --- | --- | --- | --- |
-| Catch record ID | string | Yes | Assigned by the API when a catch record is created, including for records initialized from seed data; stable for the lifetime of the catch record and unchanged by edits. |
-| Date | string in `YYYY-MM-DD` format | Yes | A real calendar date, never in the future. |
-| Angler | string | Yes | 1–100 characters; must contain at least one non-space character. |
+| Fishing session ID | string | Yes | Assigned by the API when a Fishing session is created, including for sessions initialized from seed data; stable for the lifetime of the session and unchanged by edits. Never shown in the UI. |
+| Your name | string | Yes | 1–100 characters after trimming; must contain at least one non-space character. Entered once for the whole Fishing session. |
+| Date | string in `YYYY-MM-DD` format | Yes | A real calendar date, never in the future (rejected using the server’s current UTC calendar date). |
+| Water body type | string: `pond`, `river`, or `lake` | Yes | Must be one of these three values. Stored as stable lowercase English values; UI shows labels `Pond`, `River`, `Lake`. |
+| Water body name | string | Yes | 1–100 characters after trimming; must contain at least one non-space character. |
+| Caught-fish rows | array of Caught-fish row | Yes | Must contain at least one caught-fish row. A Fishing session cannot be saved with zero caught-fish rows. |
+
+### Caught-fish row
+
+| Field | Type | Required | Validation rules |
+| --- | --- | --- | --- |
+| Caught-fish row ID | string | Yes | Assigned by the API when a caught-fish row is created, including for rows initialized from seed data; stable for the lifetime of the row and unchanged by edits. Never shown in the UI. |
 | Fish category | string: `predatory` or `non-predatory` | Yes | Must be one of these two values. |
-| Fish species | string | Yes | 1–100 characters; must contain at least one non-space character; must belong to the selected Fish category: `predatory` — pike, perch, zander; `non-predatory` — crucian carp, carp, bream, silver carp. |
+| Fish species | string | Yes | 1–100 characters after trimming; must contain at least one non-space character; must belong to the selected Fish category: `predatory` — pike, perch, zander; `non-predatory` — crucian carp, carp, bream, silver carp. |
 | Fish count | integer | Yes | Greater than or equal to 1. |
 | Total weight | number, kilograms | Yes | Greater than 0 with at most two decimal places. |
 
@@ -115,13 +144,11 @@ The MVP stores one entity: Catch record. The 10 examples in `data/seed.json` use
 
 | Value | Type | Derivation |
 | --- | --- | --- |
-| Total fish count | integer | Sum of Fish count over the catch records in view; 0 when there are none. |
-| Total weight | number, kilograms | Sum of Total weight over the catch records in view, rounded to one decimal place using half-up rounding; shown as a number with one decimal place and “ kg” (for example 43.0 kg). If there are no catch records in view, shown as 0.0 kg. |
+| Total fish count | integer | Sum of Fish count over caught-fish rows in view across all Fishing sessions; 0 when there are none. |
+| Total weight | number, kilograms | Sum of Total weight over caught-fish rows in view across all Fishing sessions, rounded to one decimal place using half-up rounding; shown as a number with one decimal place and “ kg” (for example 43.0 kg). If there are no caught-fish rows in view, shown as 0.0 kg. |
 
-The catch records in view are all catch records when no Fish category filter is active, and only catch records with the selected Fish category otherwise.
-
-There is no Angler entity: the MVP identifies an Angler by name only. Fishing trips and fishing spots are out of scope for the MVP.
+Caught-fish rows in view are all caught-fish rows across all Fishing sessions when no Fish category filter is active. When a Fish category filter is active, only caught-fish rows matching that Fish category are in view for Catch statistics and row display, and only Fishing sessions containing at least one matching caught-fish row are shown.
 
 ## 7. Open questions
 
-There are no unresolved user-facing MVP questions. API route design and component layout will be decided later during architecture and implementation.
+- None. API shape, field names, and exact validation/error messages are defined in `docs/architecture/backend.md` and `docs/architecture/decisions.md`.
