@@ -70,6 +70,7 @@ Add a short entry for every significant decision: new endpoints, data model, sto
 
 ### 2026-11-28 — Final Fishing trips architecture clarifications
 
+- **Superseded note:** Historical context only. Superseded by the 2026-11-28 Fishing journal redesign decisions above; Catch record/Fishing trip concepts are not part of the current Fishing journal API/UI.
 - **Context:** Implementation-ready details remained open after the initial Fishing trips architecture decision: Fishing trip row controls, Note request representation, and post-mutation refetch scope.
 - **Decision:**
   - **Fishing trip row controls:** Visible labels are `Edit` and `Delete`. Accessible names are `Edit fishing trip <Fishing spot> on <Date>, trip <n>` and `Delete fishing trip <Fishing spot> on <Date>, trip <n>`, where `<n>` is the 1-based ordinal position in the currently displayed Fishing trips list. Each row has test-only `data-testid="fishing-trip-<id>"`.
@@ -80,6 +81,7 @@ Add a short entry for every significant decision: new endpoints, data model, sto
 
 ### 2026-11-28 — Fishing trips and catch-record assignment architecture decisions
 
+- **Superseded note:** Historical context only. Superseded by the 2026-11-28 Fishing journal redesign decisions above; Catch record/Fishing trip concepts are not part of the current Fishing journal API/UI.
 - **Context:** `docs/requirements.md` now includes Stories 6–8 for Fishing trips and optional Catch record assignment. The existing architecture covered catch records only and needed explicit contracts for API shape, store compatibility, UI, E2E, and deletion behavior.
 - **Decision:**
   - **Catch record `fishingTripId` contract:** `POST` and `PUT /api/catch-records` accept `fishingTripId` as an optional seventh field after `totalWeightKg`. It may be omitted or `null` to mean unassigned / "No trip". When unassigned, `fishingTripId` is omitted from stored Catch records and API responses. If present and non-null, it must be a string referencing an existing Fishing trip.

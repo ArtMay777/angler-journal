@@ -1,6 +1,4 @@
-// Functions that call the backend live here. Add new API calls next to this one.
-
-import type { ApiFieldError, CatchRecord, CatchRecordInput } from './types.ts';
+import type { ApiFieldError, FishingSession, FishingSessionInput } from './types.ts';
 
 export interface VersionInfo {
   name: string;
@@ -56,30 +54,32 @@ async function requestVoid(url: string, init?: RequestInit): Promise<void> {
 }
 
 export async function fetchVersion(signal?: AbortSignal): Promise<VersionInfo> {
-  // A relative URL: in development Vite forwards /api/* to the Express server.
   return requestJson<VersionInfo>('/api/version', { signal });
 }
 
-export async function fetchCatchRecords(signal?: AbortSignal): Promise<CatchRecord[]> {
-  return requestJson<CatchRecord[]>('/api/catch-records', { signal });
+export async function fetchFishingSessions(signal?: AbortSignal): Promise<FishingSession[]> {
+  return requestJson<FishingSession[]>('/api/fishing-sessions', { signal });
 }
 
-export async function createCatchRecord(input: CatchRecordInput): Promise<CatchRecord> {
-  return requestJson<CatchRecord>('/api/catch-records', {
+export async function createFishingSession(input: FishingSessionInput): Promise<FishingSession> {
+  return requestJson<FishingSession>('/api/fishing-sessions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
-export async function updateCatchRecord(id: string, input: CatchRecordInput): Promise<CatchRecord> {
-  return requestJson<CatchRecord>(`/api/catch-records/${encodeURIComponent(id)}`, {
+export async function updateFishingSession(
+  id: string,
+  input: FishingSessionInput,
+): Promise<FishingSession> {
+  return requestJson<FishingSession>(`/api/fishing-sessions/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
 }
 
-export async function deleteCatchRecord(id: string): Promise<void> {
-  await requestVoid(`/api/catch-records/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export async function deleteFishingSession(id: string): Promise<void> {
+  await requestVoid(`/api/fishing-sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }

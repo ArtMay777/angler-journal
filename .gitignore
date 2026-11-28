@@ -24,6 +24,7 @@ npm-debug.log*
 
 # Local writable application data
 data/store.json
+data/store.legacy*.json
 
 # Editors and operating systems
 .DS_Store

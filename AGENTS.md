@@ -4,11 +4,11 @@ Instructions for AI coding agents working in this repository.
 
 ## Project
 
-A full-stack TypeScript starter. It contains working infrastructure but no product features yet. The application to build is described in `docs/requirements.md`.
+Angler Journal is a full-stack TypeScript application for recording Fishing sessions. The product requirements are in `docs/requirements.md`.
 
 ```
-apps/web/   React 19 + Vite + Tailwind CSS 4 frontend (Vitest + React Testing Library)
-apps/api/   Express 5 API on Node.js, a single file: src/server.ts (Vitest + Supertest)
+apps/web/   React 19 + Vite + Tailwind CSS 4 Fishing journal UI (Vitest + React Testing Library)
+apps/api/   Express 5 API on Node.js; modular src (server.ts, routes/fishingSessions.ts, store.ts, validation/*) with Vitest + Supertest
 e2e/        Playwright end-to-end tests (playwright.config.ts at the root)
 docs/       requirements.md (what to build), architecture/ (decisions, data model, backend, frontend), glossary.md (domain terms),
             development.md (how to run),

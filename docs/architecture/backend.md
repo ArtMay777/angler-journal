@@ -45,16 +45,16 @@ Use these exact strings. Backend is the source of truth; frontend displays them 
 
 | Field | Invalid when | Exact `message` |
 | --- | --- | --- |
-| `anglerName` | missing | `Your name is required` |
+| `anglerName` | missing or empty after trim | `Your name is required` |
 | `anglerName` | wrong type | `Your name must be a string` |
-| `anglerName` | empty after trim or >100 chars | `Your name must be 100 characters or fewer` |
+| `anglerName` | >100 chars | `Your name must be 100 characters or fewer` |
 | `date` | missing | `Date is required` |
 | `date` | not exact real `YYYY-MM-DD` or wrong type | `Date must be a valid date` |
 | `date` | future (server UTC calendar date) | `Date cannot be in the future` |
 | `waterBodyType` | missing, wrong type, or not `pond`/`river`/`lake` | `Water body type must be pond, river, or lake` |
-| `waterBodyName` | missing | `Water body name is required` |
+| `waterBodyName` | missing or empty after trim | `Water body name is required` |
 | `waterBodyName` | wrong type | `Water body name must be a string` |
-| `waterBodyName` | empty after trim or >100 chars | `Water body name must be 100 characters or fewer` |
+| `waterBodyName` | >100 chars | `Water body name must be 100 characters or fewer` |
 
 **`caughtFish` array:**
 
@@ -69,9 +69,9 @@ Use these exact strings. Backend is the source of truth; frontend displays them 
 | Field | Invalid when | Exact `message` |
 | --- | --- | --- |
 | `fishCategory` | missing, wrong type, or not allowed | `Fish category must be predatory or non-predatory` |
-| `fishSpecies` | missing | `Fish species is required` |
+| `fishSpecies` | missing or empty after trim | `Fish species is required` |
 | `fishSpecies` | wrong type | `Fish species must be a string` |
-| `fishSpecies` | empty after trim or >100 chars | `Fish species must be 100 characters or fewer` |
+| `fishSpecies` | >100 chars | `Fish species must be 100 characters or fewer` |
 | `fishSpecies` | not in selected category | `Fish species does not match the selected category` |
 | `fishCount` | missing, wrong type, non-integer, or <1 | `Fish count must be an integer of at least 1` |
 | `totalWeightKg` | missing, wrong type, not finite, or <=0 | `Total weight must be a number greater than 0` |

@@ -7,16 +7,21 @@ Practical instructions for running, testing and debugging the project.
 ```
 .
 ├── apps/
-│   ├── api/                    Express backend
-│   │   ├── src/server.ts       the whole API (exports `app`)
-│   │   ├── src/server.test.ts  API tests (Vitest + Supertest)
+│   ├── api/                    Express backend (Fishing journal API)
+│   │   ├── src/server.ts       app composition, middleware, startup (exports `app`)
+│   │   ├── src/routes/         API routes (fishingSessions.ts)
+│   │   ├── src/store.ts        JSON store, seed init, legacy migration, write queue
+│   │   ├── src/validation/     request validation (fishingSessions.ts, date.ts)
+│   │   ├── src/*.test.ts       API/store tests (Vitest + Supertest)
 │   │   ├── tsconfig.json       type checking (source + tests)
 │   │   ├── tsconfig.build.json production build (src → dist)
 │   │   └── eslint.config.js
-│   └── web/                    React frontend
-│       ├── src/App.tsx         starter page
-│       ├── src/api.ts          functions that call the backend
-│       ├── src/App.test.tsx    component tests (Vitest + React Testing Library)
+│   └── web/                    React frontend (Fishing journal UI)
+│       ├── src/App.tsx         Fishing journal screen
+│       ├── src/api.ts          /api/fishing-sessions helpers
+│       ├── src/types.ts        shared frontend types
+│       ├── src/utils/          Fishing journal helpers
+│       ├── src/*.test.tsx      component tests (Vitest + React Testing Library)
 │       ├── src/test/setup.ts   test setup (jest-dom matchers, cleanup)
 │       ├── vite.config.ts      Vite, /api proxy and Vitest settings
 │       └── eslint.config.js

@@ -3,76 +3,117 @@ import { expect, test } from '@playwright/test';
 test('angler journal MVP flow: seed list, filter, add, edit, delete', async ({ page }) => {
   await page.goto('/');
 
-  // 1) Fresh seed data loads and shows expected all-record statistics.
+  const formSection = page.getByRole('region', { name: /Add fishing session|Edit fishing session/ });
+  const statisticsSection = page.getByRole('region', { name: 'Catch statistics' });
+  const journalSection = page.getByRole('region', { name: 'Fishing journal' });
+
+  // 1) Fresh seed state
   await expect(page.getByRole('heading', { name: 'Angler Journal' })).toBeVisible();
+  await expect(page.getByTestId('fishing-session-seed-session-1')).toBeVisible();
+  await expect(page.getByTestId('fishing-session-seed-session-2')).toBeVisible();
+  await expect(page.getByTestId('fishing-session-seed-session-3')).toBeVisible();
+  await expect(page.getByTestId('fishing-session-seed-session-4')).toBeVisible();
+  await expect(page.getByTestId('fishing-session-seed-session-5')).toBeVisible();
+  await expect(journalSection.getByRole('article')).toHaveCount(5);
+  await expect(statisticsSection.getByText('44', { exact: true })).toBeVisible();
+  await expect(statisticsSection.getByText('43.0 kg', { exact: true })).toBeVisible();
 
-  await expect(page.getByText('44', { exact: true })).toBeVisible();
-  await expect(page.getByText('43.0 kg', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('catch-record-seed-1')).toBeVisible();
-  await expect(page.getByTestId('catch-record-seed-10')).toBeVisible();
-  await expect(page.getByRole('row')).toHaveCount(11); // header + 10 records
-
-  // 2) Filter by fish category and verify documented filtered statistics.
+  // 2) Fish category filter, Option B
   const filter = page.getByLabel('Fish category filter');
   await expect(filter).toHaveValue('all');
 
   await filter.selectOption('predatory');
-  await expect(page.getByRole('row')).toHaveCount(6); // header + 5
-  await expect(page.getByText('20', { exact: true })).toBeVisible();
-  await expect(page.getByText('14.3 kg', { exact: true })).toBeVisible();
+  await expect(statisticsSection.getByText('20', { exact: true })).toBeVisible();
+  await expect(statisticsSection.getByText('14.3 kg', { exact: true })).toBeVisible();
 
-  await filter.selectOption('non-predatory');
-  await expect(page.getByRole('row')).toHaveCount(6); // header + 5
-  await expect(page.getByText('24', { exact: true })).toBeVisible();
-  await expect(page.getByText('28.7 kg', { exact: true })).toBeVisible();
+  const mixedSession = page.getByTestId('fishing-session-seed-session-2');
+  await expect(mixedSession).toBeVisible();
+  await expect(mixedSession.getByText('zander', { exact: true })).toBeVisible();
+  await expect(mixedSession.getByText('carp', { exact: true })).toHaveCount(0);
+
+  await expect(page.getByTestId('fishing-session-seed-session-3')).toHaveCount(0);
 
   await filter.selectOption('all');
-  await expect(page.getByRole('row')).toHaveCount(11);
-  await expect(page.getByText('44', { exact: true })).toBeVisible();
-  await expect(page.getByText('43.0 kg', { exact: true })).toBeVisible();
+  await expect(statisticsSection.getByText('44', { exact: true })).toBeVisible();
+  await expect(statisticsSection.getByText('43.0 kg', { exact: true })).toBeVisible();
 
-  // 3) Add a valid catch record and verify it appears.
-  await page.getByLabel('Date').fill('2026-06-23');
-  await page.getByLabel('Angler', { exact: true }).fill('Oleksii');
-  await page.getByLabel('Fish category', { exact: true }).selectOption('predatory');
-  await page.getByLabel('Fish species', { exact: true }).selectOption('pike');
-  await page.getByLabel('Fish count', { exact: true }).fill('2');
-  await page.getByLabel('Total weight', { exact: true }).fill('3.4');
-  await page.getByRole('button', { name: 'Add catch record' }).click();
+  // 3) Create
+  await formSection.getByLabel('Your name').fill('E2E Angler');
+  await formSection.getByLabel('Date').fill('2026-07-15');
+  await formSection.getByLabel('Water body type').selectOption('lake');
+  await formSection.getByLabel('Water body name').fill('Test Reservoir');
 
-  const addedRow = page.getByRole('row').filter({ hasText: '2026-06-23' }).filter({ hasText: 'Oleksii' });
-  await expect(addedRow).toBeVisible();
-  await expect(addedRow).toContainText('Predatory');
-  await expect(addedRow).toContainText('pike');
-  await expect(addedRow).toContainText('3.4 kg');
-  await expect(page.getByRole('row')).toHaveCount(12);
-  await expect(page.getByText('46', { exact: true })).toBeVisible();
-  await expect(page.getByText('46.4 kg', { exact: true })).toBeVisible();
+  await formSection.locator('#caughtFish-0-fishCategory').selectOption('predatory');
+  await formSection.locator('#caughtFish-0-fishSpecies').selectOption('pike');
+  await formSection.locator('#caughtFish-0-fishCount').fill('2');
+  await formSection.locator('#caughtFish-0-totalWeightKg').fill('1.5');
 
-  // 4) Edit that record and verify the changed values.
-  await addedRow.getByRole('button', { name: /Edit pike caught on 2026-06-23, record \d+/ }).click();
-  await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();
-  await page.getByLabel('Angler', { exact: true }).fill('Maksym');
-  await page.getByLabel('Fish count', { exact: true }).fill('1');
-  await page.getByLabel('Total weight', { exact: true }).fill('5.0');
-  await page.getByRole('button', { name: 'Save changes' }).click();
+  await formSection.getByRole('button', { name: 'Add another fish' }).click();
+  await formSection.locator('#caughtFish-1-fishCategory').selectOption('non-predatory');
+  await formSection.locator('#caughtFish-1-fishSpecies').selectOption('carp');
+  await formSection.locator('#caughtFish-1-fishCount').fill('3');
+  await formSection.locator('#caughtFish-1-totalWeightKg').fill('2.0');
 
-  const editedRow = page.getByRole('row').filter({ hasText: '2026-06-23' }).filter({ hasText: 'Maksym' });
-  await expect(editedRow).toBeVisible();
-  await expect(editedRow).toContainText('1');
-  await expect(editedRow).toContainText('5.0 kg');
-  await expect(page.getByRole('row').filter({ hasText: '2026-06-23' }).filter({ hasText: 'Oleksii' })).toHaveCount(0);
-  await expect(page.getByText('45', { exact: true })).toBeVisible();
-  await expect(page.getByText('48.0 kg', { exact: true })).toBeVisible();
+  await formSection.getByRole('button', { name: 'Add fishing session' }).click();
 
-  // 5) Delete it and verify it is removed and the expected data/statistics remain.
-  page.once('dialog', (dialog) => dialog.accept());
-  await editedRow.getByRole('button', { name: /Delete pike caught on 2026-06-23, record \d+/ }).click();
+  const createdSession = journalSection.getByRole('article').filter({ hasText: 'Test Reservoir' });
+  await expect(createdSession).toBeVisible();
+  await expect(createdSession).toContainText('E2E Angler');
+  await expect(createdSession).toContainText('2026-07-15');
+  await expect(createdSession).toContainText('Lake');
+  await expect(createdSession).toContainText('Test Reservoir');
+  await expect(createdSession.getByText('pike', { exact: true })).toBeVisible();
+  await expect(createdSession.getByText('carp', { exact: true })).toBeVisible();
+  await expect(createdSession.getByText('1.5 kg', { exact: true })).toBeVisible();
+  await expect(createdSession.getByText('2.0 kg', { exact: true })).toBeVisible();
 
-  await expect(page.getByRole('row').filter({ hasText: '2026-06-23' })).toHaveCount(0);
-  await expect(page.getByRole('row')).toHaveCount(11);
-  await expect(page.getByText('44', { exact: true })).toBeVisible();
-  await expect(page.getByText('43.0 kg', { exact: true })).toBeVisible();
-  await expect(page.getByTestId('catch-record-seed-1')).toBeVisible();
-  await expect(page.getByTestId('catch-record-seed-10')).toBeVisible();
+  await expect(statisticsSection.getByText('49', { exact: true })).toBeVisible();
+  await expect(statisticsSection.getByText('46.5 kg', { exact: true })).toBeVisible();
+
+  // 4) Edit
+  await createdSession.getByRole('button', { name: 'Edit' }).click();
+  await expect(formSection.getByRole('button', { name: 'Save changes' })).toBeVisible();
+
+  await formSection.getByLabel('Your name').fill('Edited Angler');
+  await formSection.getByLabel('Date').fill('2026-07-16');
+  await formSection.getByLabel('Water body type').selectOption('river');
+  await formSection.getByLabel('Water body name').fill('Edited River');
+
+  await formSection.locator('#caughtFish-0-fishSpecies').selectOption('perch');
+  await formSection.locator('#caughtFish-0-fishCount').fill('4');
+  await formSection.locator('#caughtFish-0-totalWeightKg').fill('2.5');
+
+  await formSection.getByRole('button', { name: 'Save changes' }).click();
+
+  const editedSession = journalSection.getByRole('article').filter({ hasText: 'Edited River' });
+  await expect(editedSession).toBeVisible();
+  await expect(editedSession).toContainText('Edited Angler');
+  await expect(editedSession).toContainText('2026-07-16');
+  await expect(editedSession).toContainText('River');
+  await expect(editedSession).toContainText('Edited River');
+  await expect(editedSession.getByText('perch', { exact: true })).toBeVisible();
+  await expect(editedSession.getByText('carp', { exact: true })).toBeVisible();
+  await expect(editedSession.getByText('2.5 kg', { exact: true })).toBeVisible();
+  await expect(editedSession.getByText('2.0 kg', { exact: true })).toBeVisible();
+  await expect(journalSection.getByRole('article').filter({ hasText: 'Test Reservoir' })).toHaveCount(0);
+
+  await expect(statisticsSection.getByText('51', { exact: true })).toBeVisible();
+  await expect(statisticsSection.getByText('47.5 kg', { exact: true })).toBeVisible();
+
+  // 5) Delete
+  page.once('dialog', async (dialog) => {
+    expect(dialog.message()).toBe('Delete this fishing session? All caught-fish rows inside it will be deleted.');
+    await dialog.accept();
+  });
+  await editedSession.getByRole('button', { name: 'Delete' }).click();
+
+  await expect(journalSection.getByRole('article').filter({ hasText: 'Edited River' })).toHaveCount(0);
+  await expect(page.getByTestId('fishing-session-seed-session-1')).toBeVisible();
+  await expect(page.getByTestId('fishing-session-seed-session-2')).toBeVisible();
+  await expect(page.getByTestId('fishing-session-seed-session-3')).toBeVisible();
+  await expect(page.getByTestId('fishing-session-seed-session-4')).toBeVisible();
+  await expect(page.getByTestId('fishing-session-seed-session-5')).toBeVisible();
+  await expect(journalSection.getByRole('article')).toHaveCount(5);
+  await expect(statisticsSection.getByText('44', { exact: true })).toBeVisible();
+  await expect(statisticsSection.getByText('43.0 kg', { exact: true })).toBeVisible();
 });

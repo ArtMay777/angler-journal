@@ -151,4 +151,4 @@ Caught-fish rows in view are all caught-fish rows across all Fishing sessions wh
 
 ## 7. Open questions
 
-- **API shape and validation messages:** Exact endpoint design, request/response shapes, field names for nested caught-fish rows, and exact validation messages are implementation/architecture decisions to be defined before coding.
+- None. API shape, field names, and exact validation/error messages are defined in `docs/architecture/backend.md` and `docs/architecture/decisions.md`.
