@@ -13,14 +13,40 @@ Add a short entry for every significant decision: new endpoints, data model, sto
 
 ## Entries
 
+### 2026-11-28 — Stable caught-fish row IDs on PUT and D2 legacy backup collision
+
+- **Context:** Two implementation-blocking details remained after the Fishing journal redesign: how full-session `PUT` preserves caught-fish row identity, and what to do when D2 legacy migration finds an existing `store.legacy.json`.
+- **Decision:**
+  - **Stable caught-fish row IDs during full-session PUT:**
+    - `POST /api/fishing-sessions`: caught-fish row objects in `caughtFish` must not contain `id`; the server assigns UUIDs for the session and each row.
+    - `PUT /api/fishing-sessions/:id`: each `caughtFish` row may contain an optional read-only `id`.
+    - An existing row sent with its valid `id` keeps that `id` after editing, even if rows are reordered.
+    - A row without `id` is a new row and receives a new UUID.
+    - An existing stored row omitted from the `PUT` payload is removed.
+    - The session `id` from the URL remains unchanged. The request body must not contain session-level `id`.
+    - IDs are never displayed or editable in the UI. The frontend may include existing caught-fish row IDs in the `PUT` payload as internal read-only data.
+  - **PUT nested row `id` validation:** use dot/index paths and these exact messages:
+    - `Caught-fish row ID is invalid`
+    - `Caught-fish row ID must belong to this fishing session`
+    - `Caught-fish row ID must not be duplicated`
+  - Reject `id` in `POST` caught-fish rows as an unexpected field (`400 { "field": "body", "message": "Unexpected field: id" }`, or ASCII-alphabetically first unknown field when several are present at that row object level).
+  - **Legacy backup collision (D2 refinement):**
+    - When D2 migration detects the old store shape (`{ "catchRecords", "fishingTrips" }`), first try to move `store.json` to `store.legacy.json`.
+    - If that backup already exists, never overwrite it.
+    - Use the first free numbered backup name: `store.legacy.1.json`, then `store.legacy.2.json`, and so on.
+    - After a successful backup, seed the new canonical store from `data/seed.json`.
+  - **Test expectations:** POST rejects row `id` as unexpected field; PUT accepts optional row `id`, preserves valid existing row IDs across edits/reordering, assigns UUIDs to rows without `id`, removes omitted stored rows, rejects invalid/non-belonging/duplicated row IDs with exact messages/paths, and keeps session URL `id` unchanged. D2 moves legacy store to `store.legacy.json` when free; if occupied, uses first free numbered backup without overwriting any existing backup; after successful backup seeds new canonical store from `data/seed.json`; original legacy data remains preserved.
+- **Alternatives:** Regenerating all row IDs on every PUT (rejected: breaks stable row identity and complicates future diffing/auditing); matching rows by array index only (rejected: ambiguous under reorder/add/remove); overwriting existing `store.legacy.json` or failing on collision (rejected: risks data loss or blocks recovery; numbered backups are non-destructive).
+- **Consequences:** API validation, store update logic, frontend edit payloads, and tests must handle optional PUT row IDs. Store migration logic must probe backup names deterministically. Documentation and tests are explicit; implementation is slightly more complex but preserves identity and legacy data safely.
+
 ### 2026-11-28 — Fishing journal redesign architecture (supersedes catch-record/fishing-trip model)
 
 - **Context:** `docs/requirements.md`, `docs/glossary.md`, and `data/seed.json` were redesigned from Catch records/Fishing trips to one Fishing journal flow: Fishing sessions with shared session fields and one or more caught-fish rows. Architecture needed to define the replacement API/store/UI/E2E contracts before implementation.
 - **Decision:**
   - **Canonical store (A1):** Replace the canonical store with `{ "fishingSessions": FishingSession[] }`. Do not keep `catchRecords` or `fishingTrips` in the canonical model.
-  - **API/endpoints (B1, endpoint naming, PUT semantics, old endpoints):** Use whole-session CRUD only: `GET /api/fishing-sessions`, `POST /api/fishing-sessions`, `PUT /api/fishing-sessions/:id`, `DELETE /api/fishing-sessions/:id`. `POST` and `PUT` accept complete Fishing session payloads with nested `caughtFish` rows. `PUT` fully replaces one Fishing session, including its caught-fish rows. No separate caught-fish endpoints. Remove old `/api/catch-records` and `/api/fishing-trips` endpoints; do not retain temporary compatibility endpoints.
-  - **IDs (C1):** The API assigns stable IDs. New Fishing session and caught-fish row IDs use `crypto.randomUUID()`. Seed IDs are deterministic and readable, for example `seed-session-1` and `seed-session-1-fish-1`. IDs are stable for the lifetime of the entity and are never displayed to users.
-  - **Legacy store migration (D2):** On detecting the old local `{ "catchRecords", "fishingTrips" }` store shape, move the old `store.json` aside as `store.legacy.json` without deleting it, then initialize a new store from the new `data/seed.json`. Do not silently invent water body data. New-shaped stores remain validated normally. Invalid/corrupt new-shaped stores return the safe `500 { "message": "Internal server error" }`.
+  - **API/endpoints (B1, endpoint naming, PUT semantics, old endpoints):** Use whole-session CRUD only: `GET /api/fishing-sessions`, `POST /api/fishing-sessions`, `PUT /api/fishing-sessions/:id`, `DELETE /api/fishing-sessions/:id`. `POST` and `PUT` accept complete Fishing session payloads with nested `caughtFish` rows. `POST` row objects must not contain `id`. `PUT` fully replaces one Fishing session's editable content and row composition; each row may include an optional read-only `id` for an existing row in that session. A valid existing row `id` keeps its ID after editing/reordering, a row without `id` gets a new UUID, and an omitted stored row is removed. Session `id` remains unchanged. No separate caught-fish endpoints. Remove old `/api/catch-records` and `/api/fishing-trips` endpoints; do not retain temporary compatibility endpoints.
+  - **IDs (C1):** The API assigns stable IDs. New Fishing session and caught-fish row IDs use `crypto.randomUUID()`. Seed IDs are deterministic and readable, for example `seed-session-1` and `seed-session-1-fish-1`. Session IDs are stable for the lifetime of the session. Caught-fish row IDs are globally unique across the store and stable for the lifetime of the row: on `PUT`, a valid existing row `id` keeps its ID after editing/reordering, a row without `id` receives a new UUID, and an omitted stored row is removed. IDs are never displayed or editable in the UI.
+  - **Legacy store migration (D2):** On detecting the old local `{ "catchRecords", "fishingTrips" }` store shape, first try to move `store.json` aside as `store.legacy.json`. If `store.legacy.json` already exists, never overwrite it; use the first free numbered backup name: `store.legacy.1.json`, then `store.legacy.2.json`, and so on. After a successful backup, initialize a new store from the new `data/seed.json`. Do not silently invent water body data. New-shaped stores remain validated normally. Invalid/corrupt new-shaped stores return the safe `500 { "message": "Internal server error" }`.
   - **Validation (E1a):** Backend validation is authoritative and validates the complete nested request body. Use dot/index field paths for row errors, for example `caughtFish.0.fishSpecies`. Validate shared session fields first, then `caughtFish` rows in array order. Reject unknown fields and require at least one caught-fish row. `400` responses keep the shape `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
   - **Frontend (F1):** One Fishing journal screen with a session form and dynamic caught-fish rows. It is one user flow, not separate Fishing trips/Catch records sections. “Add another fish” appends a row; the final remaining row cannot be removed. Filter option B applies: an active Fish category filter shows only matching caught-fish rows inside shown sessions; a session is shown only if it contains at least one matching row; Catch statistics operate on visible caught-fish rows.
   - **E2E (G1):** Replace the old E2E scenario with one sequential, isolated Fishing journal scenario. Preserve the existing Playwright isolation harness (ports `3101`/`5174`, `workers: 1`, no reuse, isolated `DATA_DIR`, Node fs cleanup before spawn/global setup/global teardown).

@@ -23,7 +23,7 @@ Duplicate Fishing sessions with identical editable values are allowed and stored
 
 | Field (glossary / API naming) | Type | Required | Notes |
 | --- | --- | --- | --- |
-| Caught-fish row ID (`id`) | string | Yes | Assigned by the API when a caught-fish row is created, including for rows initialized from seed data. New rows use `crypto.randomUUID()`. Seed rows use deterministic readable IDs (for example `seed-session-1-fish-1`). IDs are globally unique across the entire store, not only within one Fishing session. Stable for the lifetime of the row; unchanged by edits. Never shown in the UI. |
+| Caught-fish row ID (`id`) | string | Yes | Assigned by the API when a caught-fish row is created, including for rows initialized from seed data. New rows use `crypto.randomUUID()`. Seed rows use deterministic readable IDs (for example `seed-session-1-fish-1`). IDs are globally unique across the entire store, not only within one Fishing session. Stable for the lifetime of the row while it exists. On full-session `PUT`, an existing row sent with its valid `id` keeps that `id` after editing or reordering; a row without `id` is treated as a new row and receives a new UUID; an omitted stored row is removed. Never shown or editable in the UI. |
 | Fish category (`fishCategory`) | string union `'predatory' \| 'non-predatory'` | Yes | Must be one of these two values. |
 | Fish species (`fishSpecies`) | string | Yes | 1–100 characters after trimming; must contain at least one non-space character. Must belong to the selected Fish category. Exhaustive allowed sets come only from `docs/requirements.md` §6: `predatory` — pike, perch, zander; `non-predatory` — crucian carp, carp, bream, silver carp. |
 | Fish count (`fishCount`) | integer | Yes | >= 1. |
@@ -43,7 +43,7 @@ Computed from caught-fish rows in view across all Fishing sessions:
 ## Relations
 
 - A Fishing session contains one or more caught-fish rows (`caughtFish`).
-- Caught-fish rows belong to exactly one Fishing session and are replaced as part of the whole-session `PUT`.
+- Caught-fish rows belong to exactly one Fishing session. A full-session `PUT` replaces the session's row composition: existing rows sent with valid IDs keep those IDs after editing/reordering, rows without IDs are new rows, and omitted stored rows are removed.
 - Deleting a Fishing session deletes the session and all its caught-fish rows.
 
 ## Storage representation
@@ -52,7 +52,7 @@ Computed from caught-fish rows in view across all Fishing sessions:
 - `data/seed.json` is immutable and resolved relative to `import.meta.url`. It contains Fishing sessions without IDs; seed initialization assigns deterministic readable IDs in seed order (for example `seed-session-1`, `seed-session-1-fish-1`).
 - `DATA_DIR`, when set, is the directory for writable `store.json`; otherwise the repository `data/` directory is used. Backend tests use a separate temporary `DATA_DIR` per test, remove it after the test, and call the store module's test-only reset helper between tests; they never read or write the real `data/store.json`.
 - `ensureStoreInitialized` is lazy, idempotent, and uses a cached promise before every fishing-session route, including when the Express app is imported by Supertest. If the cached promise rejects, the cache is cleared so a later Retry request can initialize again.
-- **Legacy store migration (D2):** On detecting the old local `{ "catchRecords", "fishingTrips" }` store shape, move the old `store.json` aside as `store.legacy.json` without deleting it, then initialize a new store from the new `data/seed.json`. Do not silently invent water body data.
+- **Legacy store migration (D2):** On detecting the old local `{ "catchRecords", "fishingTrips" }` store shape, first try to move `store.json` aside as `store.legacy.json`. If `store.legacy.json` already exists, never overwrite it; use the first free numbered backup name: `store.legacy.1.json`, then `store.legacy.2.json`, and so on. After a successful backup, initialize a new store from the new `data/seed.json`. Do not silently invent water body data.
 - **Valid new-shaped store:** an object with a `fishingSessions` array. Every Fishing session has a unique non-empty `id`, valid `anglerName`/`date`/`waterBodyType`/`waterBodyName`, and a `caughtFish` array with at least one valid caught-fish row. Every caught-fish row has a unique non-empty `id` that is globally unique across the entire store, and valid `fishCategory`/`fishSpecies`/`fishCount`/`totalWeightKg`. Invalid or corrupt new-shaped stored data, including duplicate caught-fish row IDs anywhere in the store, makes API requests return `500 { "message": "Internal server error" }` with no stack trace.
 - Writes use a single in-process promise queue, a temporary sibling file, then rename to `store.json`. Readers never observe a partial file.
 - For API responses, use camelCase keys aligned with glossary/code mapping: `id`, `anglerName`, `date`, `waterBodyType`, `waterBodyName`, `caughtFish`, `fishCategory`, `fishSpecies`, `fishCount`, `totalWeightKg`.
