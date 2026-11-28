@@ -13,6 +13,31 @@ Add a short entry for every significant decision: new endpoints, data model, sto
 
 ## Entries
 
+### 2026-11-28 — Final Fishing trips architecture clarifications
+
+- **Context:** Implementation-ready details remained open after the initial Fishing trips architecture decision: Fishing trip row controls, Note request representation, and post-mutation refetch scope.
+- **Decision:**
+  - **Fishing trip row controls:** Visible labels are `Edit` and `Delete`. Accessible names are `Edit fishing trip <Fishing spot> on <Date>, trip <n>` and `Delete fishing trip <Fishing spot> on <Date>, trip <n>`, where `<n>` is the 1-based ordinal position in the currently displayed Fishing trips list. Each row has test-only `data-testid="fishing-trip-<id>"`.
+  - **Fishing trip Note request contract:** `POST`/`PUT /api/fishing-trips` accept `note` as omitted, `null`, an empty string, or a whitespace-only string to mean no note. Store and return no note as an omitted field.
+  - **Post-mutation refetch:** After any successful Catch record or Fishing trip mutation, refetch both Catch records and Fishing trips so lists, assignments, and attached counts remain consistent.
+- **Alternatives:** Leaving row naming/test ids implicit (rejected: ambiguous tests/accessibility); rejecting `null`/empty/whitespace note inputs (rejected: less forgiving contract, approved explicit behavior); refetching only affected resource (rejected: can leave counts/assignment displays stale).
+- **Consequences:** Frontend tests can target Fishing trip rows deterministically; backend validation accepts the approved no-note representations; UI data stays consistent after every mutation at the cost of an extra refetch.
+
+### 2026-11-28 — Fishing trips and catch-record assignment architecture decisions
+
+- **Context:** `docs/requirements.md` now includes Stories 6–8 for Fishing trips and optional Catch record assignment. The existing architecture covered catch records only and needed explicit contracts for API shape, store compatibility, UI, E2E, and deletion behavior.
+- **Decision:**
+  - **Catch record `fishingTripId` contract:** `POST` and `PUT /api/catch-records` accept `fishingTripId` as an optional seventh field after `totalWeightKg`. It may be omitted or `null` to mean unassigned / "No trip". When unassigned, `fishingTripId` is omitted from stored Catch records and API responses. If present and non-null, it must be a string referencing an existing Fishing trip.
+  - **Exact validation/error messages:** `Date is required`; `Date must be a valid date`; `Date cannot be in the future`; `Fishing spot is required`; `Fishing spot must be a string`; `Fishing spot must be 100 characters or fewer`; `Note must be a string`; `Note must be 500 characters or fewer`; invalid or nonexistent `fishingTripId`: `Fishing trip must reference an existing fishing trip`; missing Fishing trip `404`: `{ "message": "Fishing trip not found" }`.
+  - **Fishing trip delete confirmation:** Use the exact confirmation `Delete this fishing trip? Attached catch records will become unassigned.`
+  - **UI layout:** Keep one page. Put the Fishing trips section above Catch records. Add a `Fishing trip` column in Catch records before `Actions`.
+  - **E2E:** Extend the existing single isolated Playwright E2E scenario with Fishing trip steps while preserving all current assertions and isolation behavior.
+  - **Store compatibility:** Existing local stores must stay usable. Missing `fishingTrips` normalizes to an empty list, and missing `fishingTripId` means unassigned. Never delete existing data. Persist the normalized new shape on a later write.
+  - **Trip delete atomicity:** Deleting a Fishing trip and unassigning all its attached Catch records must happen in one queued store write.
+  - **Duplicate trips/selector:** Allow duplicate Fishing trips. In the Catch record form selector, display each option as `Fishing spot — Date` without extra duplicate rules.
+- **Alternatives:** Requiring `fishingTripId` on every catch record (rejected: breaks existing records/clients); storing `null` for unassigned records/responses (rejected: approved contract omits unassigned field); deleting attached catch records when a trip is deleted (rejected: requirements require unassign); separate details page or multi-page UI (rejected: out of scope / approved one-page layout); separate E2E scenario (rejected: approved single isolated scenario extension).
+- **Consequences:** Architecture, API, store validation, frontend, and tests must be updated for the new entity and optional assignment. Old local `store.json` files remain readable. Trip deletion is atomic and preserves catch records. UI/E2E contracts are explicit and testable. This decision supersedes the earlier “Fishing trips remain future work” note where it conflicts.
+
 ### 2026-11-26 — User-facing catch date label renamed to Date
 
 - **Context:** The user-facing label `Caught at` was confusing because the form collects only a calendar date. `docs/requirements.md` and `docs/glossary.md` were updated to use `Date` as the visible term while keeping the API/data property name `caughtAt`.
@@ -155,7 +180,8 @@ Add a short entry for every significant decision: new endpoints, data model, sto
 
 ### 2026-11-25 — Fishing trips remain future work
 
-- **Context:** `docs/features/fishing-trips-and-spots.md` plans a Fishing Trip entity and catch records assigned to trips, but the feature is explicitly out of MVP scope.
+- **Context:** `docs/features/fishing-trips-and-spots.md` plans a Fishing Trip entity and catch records assigned to trips, but the feature was explicitly out of MVP scope at the time.
 - **Decision:** The store design allows a later `fishingTrips` collection and an optional `tripId` on a catch record. Fishing trips, fishing spots, and trip assignment are not implemented in the MVP.
 - **Alternatives:** Building the relationship now (adds unrequested work to the MVP), using a fixed record shape that cannot accept new fields (would require rewriting stored data later).
 - **Consequences:** Adding the collection and optional field later does not invalidate existing catch records; current catch records are unassigned to any trip; API and UI work for trips stays a separate task.
+- **Superseded (2026-11-28):** Fishing trips and optional Catch record assignment are now in scope per `docs/requirements.md` Stories 6–8 and the 2026-11-28 architecture decision above. The field name is `fishingTripId` (not `tripId`).

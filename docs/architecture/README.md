@@ -24,8 +24,7 @@ The starter contains infrastructure only, with no product features.
 
 ### Backend (`apps/api`)
 
-- The whole API is in `src/server.ts`. It exports the Express `app` (so tests can use it without a network port) and starts listening only when the file is run directly.
-- Starter state: one endpoint exists — `GET /api/version` → `{ "name": "api", "version": "0.1.0" }`. The MVP endpoints are listed in “Cross-cutting rules” below.
+- `apps/api/src/server.ts` exports the Express `app` (so tests can use it without a network port) and starts listening only when the file is run directly. Routes/store/validation are split into small modules as described in `docs/architecture/backend.md`.
 - In development Node.js runs the TypeScript file directly (`node --watch`); `npm run build` compiles it to `dist/`.
 - In production (`npm start` runs `dist/server.js`) Express also serves the built frontend from `apps/web/dist` (`serveFrontend`). Every non-`/api` GET request gets `index.html`. The port comes from `PORT`, then `API_PORT`, then 3001.
 
@@ -44,9 +43,11 @@ Browser ──► Vite dev server (localhost:5173) ──/api/*──► Express
 
 ### API and HTTP
 
-- All API routes live under `/api/...` (see `docs/architecture/backend.md`). The decided endpoints only: `GET /api/version`, `GET /api/catch-records`, `POST /api/catch-records`, `PUT /api/catch-records/:id`, `DELETE /api/catch-records/:id`.
-- `POST` and `PUT` accept a JSON object body with exactly `caughtAt`, `anglerName`, `fishCategory`, `fishSpecies`, `fishCount`, `totalWeightKg`. Matching the existing `express.json()` behavior: malformed JSON with a JSON `Content-Type` returns `400 { "field": "body", "message": "Invalid JSON" }`; a missing or non-JSON `Content-Type`, an empty body, `null`, an array, or another non-object body returns `400 { "field": "body", "message": "Invalid request body" }`. An `id` or unknown field returns `400 { "field": "body", "message": "Unexpected field: <field name>" }`. `anglerName` and `fishSpecies` are trimmed once before validation and stored normalized.
-- Use consistent JSON shapes: `400` validation errors return `{ "field": "<field name>", "message": "<human-readable explanation>" }` with field names limited to the six above (or `body` for whole-body errors); `404` for missing catch records returns `{ "message": "Catch record not found" }`; unexpected `500` (including a corrupt store) returns `{ "message": "Internal server error" }` with no stack traces. Exact validation messages and whole-body/multi-field error precedence are in `docs/architecture/backend.md`; exact UI messages are in `docs/architecture/frontend.md`.
+- All API routes live under `/api/...` (see `docs/architecture/backend.md`). Endpoints: `GET /api/version`, `GET /api/catch-records`, `POST /api/catch-records`, `PUT /api/catch-records/:id`, `DELETE /api/catch-records/:id`, `GET /api/fishing-trips`, `POST /api/fishing-trips`, `PUT /api/fishing-trips/:id`, `DELETE /api/fishing-trips/:id`.
+- Catch record `POST`/`PUT` accept JSON object body with editable fields `caughtAt`, `anglerName`, `fishCategory`, `fishSpecies`, `fishCount`, `totalWeightKg`, and optional `fishingTripId` (seventh field after `totalWeightKg`). `fishingTripId` may be omitted or `null` for unassigned/"No trip"; when unassigned it is omitted from stored records and API responses; if present/non-null it must be a string referencing an existing Fishing trip.
+- Fishing trip `POST`/`PUT` accept JSON object body with editable fields `date`, `fishingSpot`, and optional `note`. `note` may be omitted, `null`, an empty string, or a whitespace-only string to mean no note; store and return no note as an omitted field.
+- Matching existing `express.json()` behavior: malformed JSON with a JSON `Content-Type` returns `400 { "field": "body", "message": "Invalid JSON" }`; missing/non-JSON `Content-Type`, empty body, `null`, array, or non-object body returns `400 { "field": "body", "message": "Invalid request body" }`. `id` or unknown field returns `400 { "field": "body", "message": "Unexpected field: <field name>" }`.
+- Use consistent JSON shapes: `400` validation errors return `{ "field": "<field name>", "message": "<human-readable explanation>" }`; `404` returns `{ "message": "Catch record not found" }` or `{ "message": "Fishing trip not found" }`; unexpected `500` (including corrupt store) returns `{ "message": "Internal server error" }` with no stack traces. Exact validation messages and precedence are in `docs/architecture/backend.md`; exact UI messages are in `docs/architecture/frontend.md`.
 
 ### Validation and errors
 
@@ -60,18 +61,19 @@ Browser ──► Vite dev server (localhost:5173) ──/api/*──► Express
 - Ports: `PORT`, then `API_PORT`, then default `3001` (backend behavior as implemented in `apps/api`). E2E runs override these with `3101` (API) and `5174` (frontend); see “End-to-end tests” below.
 - `DATA_DIR`: optional directory containing the writable `store.json`. When unset, the repository `data/` directory is used; tests set a temporary `DATA_DIR`. `data/seed.json` is immutable and resolved relative to `import.meta.url`.
 
-### Storage and persistence (current direction)
+### Storage and persistence
 
-- The API owns a writable JSON store at `store.json` in `DATA_DIR`, or in the repository `data/` directory when `DATA_DIR` is unset (see `docs/architecture/decisions.md`). The frontend does not read/write persistence directly except through the API.
-- Immutable `data/seed.json`, resolved relative to `import.meta.url`, initializes the store once when `store.json` is missing. `ensureStoreInitialized` is lazy, idempotent, cached, and called before every catch-record route so imported apps/Supertest are seeded too.
-- Stored JSON is validated on read; invalid or corrupt data yields the safe `500` JSON error. Writes use a single in-process promise queue with a temporary sibling file and rename.
+- The API owns a writable JSON store at `store.json` in `DATA_DIR`, or in the repository `data/` directory when `DATA_DIR` is unset (see `docs/architecture/decisions.md`). Normalized shape: `{ "catchRecords": CatchRecord[], "fishingTrips": FishingTrip[] }`. The frontend does not read/write persistence directly except through the API.
+- Immutable `data/seed.json`, resolved relative to `import.meta.url`, initializes the store once when `store.json` is missing. Seed initialization creates `fishingTrips: []`; existing seed Catch records remain unassigned. `ensureStoreInitialized` is lazy, idempotent, cached, and called before every catch-record/fishing-trip route so imported apps/Supertest are seeded too.
+- **Store compatibility/normalization:** Existing local stores must stay usable. Missing `fishingTrips` normalizes to an empty list, and missing `fishingTripId` on a Catch record means unassigned. Never delete existing data. Persist the normalized new shape on a later write.
+- Stored JSON is validated on read; invalid or corrupt data, including a Catch record referencing a missing Fishing trip, yields the safe `500` JSON error. Writes use a single in-process promise queue with a temporary sibling file and rename. Deleting a Fishing trip and unassigning all its attached Catch records must happen in one queued store write.
 - The deployment host must provide a persistent disk/volume for the directory containing `store.json`.
-- The small backend module split, atomic temp-file rename, single write queue, validation on read, and future Fishing Trips compatibility are intentional MVP choices, not over-engineering (see `docs/architecture/decisions.md`).
+- The small backend module split, atomic temp-file rename, single write queue, validation on read, and store compatibility normalization are intentional choices, not over-engineering (see `docs/architecture/decisions.md`).
 
 ### End-to-end tests
 
-- Playwright covers one sequential MVP scenario in this fixed order: fresh seed list → Fish category filter/statistics → add → edit → delete. During MVP implementation, replace the starter `e2e/smoke.spec.ts` Welcome/version assertions with this scenario.
-- The scenario targets rows with `data-testid="catch-record-<id>"` for tests only; the Catch record ID is never visually displayed.
+- Playwright covers one sequential isolated scenario. Extend the existing single isolated Playwright E2E scenario with Fishing trip steps while preserving all current assertions and isolation behavior. The existing flow remains: fresh seed list → Fish category filter/statistics → add → edit → delete Catch record; Fishing trip steps are added into that same scenario.
+- The scenario targets Catch record rows with `data-testid="catch-record-<id>"` for tests only; Catch record IDs are never visually displayed. Fishing trip rows use test-only `data-testid="fishing-trip-<id>"`; Fishing trip IDs are never visually displayed.
 - E2E uses its own ports and store, never the development/production ports or the real `data/store.json`:
   - API on port `3101`, frontend on port `5174`.
   - `workers: 1`; already-running local servers are never reused.
