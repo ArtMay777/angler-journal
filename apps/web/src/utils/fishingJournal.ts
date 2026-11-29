@@ -33,6 +33,12 @@ export function filterVisibleFishingSessions(
   });
 }
 
+export function formatSessionDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-');
+  if (!year || !month || !day) return isoDate;
+  return `${day}.${month}.${year.slice(-2)}`;
+}
+
 export function formatTotalWeightKg(totalWeightKg: number): string {
   const hundredths = Math.round(totalWeightKg * 100);
   const roundedTenths = Math.round(hundredths / 10);

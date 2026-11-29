@@ -13,6 +13,17 @@ Add a short entry for every significant decision: new endpoints, data model, sto
 
 ## Entries
 
+### 2026-11-28 — Fishing journal UX refinements (weight input, date display, card layout, row editor)
+
+- **Context:** `docs/requirements.md` and `docs/glossary.md` were updated with approved Fishing journal UX decisions. Architecture docs needed to record the technical contract for implementation without changing API/store semantics.
+- **Decision:**
+  - **Total weight entry (frontend-only normalization):** The caught-fish Total weight form input accepts decimal values with either `.` or `,` (for example `6.5` or `6,5`). Before building the API payload, the frontend normalizes a comma to a dot and converts the value to a number for `totalWeightKg`. The API/store contract remains unchanged: `totalWeightKg` is received, validated, stored, and returned as a numeric value.
+  - **Date storage vs display:** API/store keep Date as ISO `YYYY-MM-DD`. The session form uses a native browser date input (`type="date"`), which produces/consumes ISO `YYYY-MM-DD`. Fishing session cards display Date as `DD.MM.YY`. UI formatting must derive the display value safely from the ISO string by parsing its `YYYY`, `MM`, and `DD` parts directly (string split/slice), without `Date` object timezone conversion.
+  - **Fishing session card layout:** Water body name is the card title and is not repeated in metadata. Below the title, render one subtle bordered metadata block on exactly one non-wrapping line: `Your name: <name> | Date: <DD.MM.YY> | Water body type: <Pond/River/Lake>`. Include a visible gap after each colon and around each `|` separator. On narrow screens, the metadata block may scroll horizontally instead of wrapping.
+  - **Caught-fish row editor:** User-facing row titles are `Fish 1`, `Fish 2`, etc., in sequence. Each title is rendered inside the row card as a normal heading element, never as a `<fieldset>`/`<legend>` pattern that breaks the border. The row card has a continuous border. The removal button label is `Remove fish`. Hide removal controls when exactly one caught-fish row exists; show one `Remove fish` button per row only when more than one row exists. At least one caught-fish row remains mandatory; submitting zero rows still surfaces the API validation error.
+- **Alternatives:** Accept comma decimals in backend/API (rejected: unnecessary API contract change; UI convenience only); format dates via `new Date(isoString)`/locale formatting (rejected: timezone conversion can shift displayed day); wrap metadata on narrow screens or repeat Water body name (rejected: conflicts with approved compact card layout); keep `Caught-fish row N` / legend-based row UI (rejected: conflicts with approved wording and continuous border).
+- **Consequences:** Frontend form parsing, date formatting, card layout, and row-editor markup/tests must be updated. Backend/API/store/data-model contracts remain unchanged. E2E/unit tests that assert old row labels or raw ISO card dates will need updates during implementation.
+
 ### 2026-11-28 — Stable caught-fish row IDs on PUT and D2 legacy backup collision
 
 - **Context:** Two implementation-blocking details remained after the Fishing journal redesign: how full-session `PUT` preserves caught-fish row identity, and what to do when D2 legacy migration finds an existing `store.legacy.json`.

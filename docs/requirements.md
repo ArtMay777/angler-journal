@@ -42,7 +42,7 @@ Amateur anglers who want to record and review their fishing sessions and catches
 - Shared Fishing session fields entered once: Your name, Date, Water body type, Water body name.
 - One or more caught-fish rows per Fishing session; each row contains Fish category, Fish species, Fish count, and Total weight.
 - “Add another fish” action to add a caught-fish row without re-entering shared session fields.
-- Remove a caught-fish row while creating or editing a Fishing session, except the final remaining row.
+- Remove a caught-fish row while creating or editing a Fishing session using a `Remove fish` button on each caught-fish row when more than one row exists; when exactly one caught-fish row remains, hide removal controls. A Fishing session must always contain at least one caught-fish row.
 - Fish category filter across caught-fish rows in all Fishing sessions.
 - Catch statistics across caught-fish rows in all Fishing sessions currently in view.
 - With an active Fish category filter, show only caught-fish rows matching that category inside each shown Fishing session; show a Fishing session only if it contains at least one matching row; Catch statistics include only matching rows.
@@ -65,15 +65,17 @@ Amateur anglers who want to record and review their fishing sessions and catches
 ### Story 1 — View all Fishing sessions
 
 - Given Fishing sessions are loading, when the angler opens Angler Journal, then a brief loading message is shown while the data is fetched.
-- Given the Fishing sessions from `data/seed.json` are loaded and no Fish category filter is active, when the angler opens Angler Journal, then all Fishing sessions are listed in one Fishing journal flow, ordered by Date descending; if Date is equal, ordered by Fishing session ID ascending. Each Fishing session shows Your name, Date, Water body type, Water body name, and its caught-fish rows. Fishing session IDs and caught-fish row IDs are never shown as user-facing fields.
-- Given a Fishing session contains multiple caught-fish rows, when the angler views that session, then all caught-fish rows are shown under the same shared session fields (Your name, Date, Water body type, Water body name) without repeating shared field entry.
+- Given the Fishing sessions from `data/seed.json` are loaded and no Fish category filter is active, when the angler opens Angler Journal, then all Fishing sessions are listed in one Fishing journal flow, ordered by Date descending; if Date is equal, ordered by Fishing session ID ascending. Fishing session IDs and caught-fish row IDs are never shown as user-facing fields.
+- Given a Fishing session is shown, when the angler views its card, then Water body name is the card title and is not repeated in metadata. Below the title, one compact single-line metadata block is shown in a subtle bordered container: `Your name: <name> | Date: <DD.MM.YY> | Water body type: <Pond/River/Lake>`. The displayed Date uses `DD.MM.YY` format (for example `22.06.26`), while the API/store Date remains ISO `YYYY-MM-DD`. The metadata line must not wrap; on narrow screens it may scroll horizontally.
+- Given a Fishing session contains multiple caught-fish rows, when the angler views that session, then all caught-fish rows are shown under the same shared session metadata without repeating shared field entry.
 - Given loading Fishing sessions fails because the API is unreachable or the stored data is invalid, when the angler opens Angler Journal, then the message "Could not load fishing sessions" is shown with a Retry button. Selecting Retry attempts to load Fishing sessions again.
 - Given no Fishing sessions exist, when the angler opens Angler Journal, then the message "No fishing sessions yet" is shown instead of a list.
 
 ### Story 2 — Create a Fishing session
 
 - Given valid shared session values (Your name "Oleksii", Date `2026-04-12`, Water body type `Lake`, Water body name "Lake Svityaz") and one valid caught-fish row (Fish category `predatory`, Fish species "pike", Fish count 2, Total weight 3.4), when the angler submits the form, then a new Fishing session appears in the list in the defined order with those values, and Catch statistics increase by 2 fish and 3.4 kg.
-- Given the angler is creating a Fishing session, when the angler enters Your name, Date, Water body type, and Water body name, then those shared session fields are entered once for the session and apply to every caught-fish row in that session.
+- Given the angler is creating a Fishing session, when the angler enters Your name, Date, Water body type, and Water body name, then those shared session fields are entered once for the session and apply to every caught-fish row in that session. The Date form control remains a normal browser date picker.
+- Given the angler enters Total weight as `6,5` or `6.5`, when the angler submits a valid caught-fish row, then the frontend accepts either decimal separator, normalizes the value before sending it to the API, and the API/store continue to use a numeric Total weight value.
 - Given a Fishing session with identical values already exists, when the angler submits the same values again, then both Fishing sessions are listed.
 - Given a required shared session field is empty, or Your name or Water body name is empty after trimming (including when it contains only spaces), when the angler submits the form, then an inline error shows the API message for that field, no Fishing session is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
 - Given Your name or Water body name is longer than 100 characters, or Date is not a real `YYYY-MM-DD` date or is in the future (rejected using the server’s current UTC calendar date), or Water body type is not `pond`, `river`, or `lake`, when the angler submits the form, then an inline error shows the API message for that field, no Fishing session is added, and the API responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }`.
@@ -85,8 +87,9 @@ Amateur anglers who want to record and review their fishing sessions and catches
 ### Story 3 — Add or remove caught-fish rows in a session
 
 - Given the angler is creating or editing a Fishing session with at least one caught-fish row, when the angler clicks "Add another fish", then a new caught-fish row is added to that session form without clearing or re-entering Your name, Date, Water body type, or Water body name.
-- Given a Fishing session form has more than one caught-fish row, when the angler removes one caught-fish row, then only that row is removed from the form and the shared session fields and remaining rows are unchanged.
-- Given a Fishing session form has exactly one caught-fish row, when the angler attempts to remove that row, then the row remains and the UI prevents removal of the final remaining caught-fish row.
+- Given the angler is creating or editing a Fishing session, when caught-fish rows are shown in the form, then each row is labeled `Fish 1`, `Fish 2`, and so on in sequence. The `Fish N` heading appears inside the row card (not on or through its border), and the caught-fish card border is continuous. Technical user-facing wording such as `Caught-fish row 1` is not used.
+- Given a Fishing session form has more than one caught-fish row, when the angler views the rows, then each row shows a `Remove fish` button; when the angler clicks `Remove fish`, only that row is removed and the shared session fields and remaining rows are unchanged.
+- Given a Fishing session form has exactly one caught-fish row, when the angler views that row, then no removal button is shown and the final remaining caught-fish row cannot be removed. A Fishing session must always contain at least one caught-fish row.
 - Given the angler submits a Fishing session with zero caught-fish rows, when the API validates the request, then it responds with HTTP 400 JSON `{ "field": "<field name>", "message": "<human-readable explanation>" }` and no Fishing session is created or updated.
 
 ### Story 4 — Edit or delete a Fishing session
@@ -125,7 +128,7 @@ Amateur anglers who want to record and review their fishing sessions and catches
 | --- | --- | --- | --- |
 | Fishing session ID | string | Yes | Assigned by the API when a Fishing session is created, including for sessions initialized from seed data; stable for the lifetime of the session and unchanged by edits. Never shown in the UI. |
 | Your name | string | Yes | 1–100 characters after trimming; must contain at least one non-space character. Entered once for the whole Fishing session. |
-| Date | string in `YYYY-MM-DD` format | Yes | A real calendar date, never in the future (rejected using the server’s current UTC calendar date). |
+| Date | string in `YYYY-MM-DD` format | Yes | A real calendar date, never in the future (rejected using the server’s current UTC calendar date). The API/store keep ISO `YYYY-MM-DD`; the Date form control remains a normal browser date picker; Fishing session cards display Date as `DD.MM.YY`. |
 | Water body type | string: `pond`, `river`, or `lake` | Yes | Must be one of these three values. Stored as stable lowercase English values; UI shows labels `Pond`, `River`, `Lake`. |
 | Water body name | string | Yes | 1–100 characters after trimming; must contain at least one non-space character. |
 | Caught-fish rows | array of Caught-fish row | Yes | Must contain at least one caught-fish row. A Fishing session cannot be saved with zero caught-fish rows. |
@@ -138,7 +141,7 @@ Amateur anglers who want to record and review their fishing sessions and catches
 | Fish category | string: `predatory` or `non-predatory` | Yes | Must be one of these two values. |
 | Fish species | string | Yes | 1–100 characters after trimming; must contain at least one non-space character; must belong to the selected Fish category: `predatory` — pike, perch, zander; `non-predatory` — crucian carp, carp, bream, silver carp. |
 | Fish count | integer | Yes | Greater than or equal to 1. |
-| Total weight | number, kilograms | Yes | Greater than 0 with at most two decimal places. |
+| Total weight | number, kilograms | Yes | Greater than 0 with at most two decimal places. The form accepts decimal input with either `.` or `,` (for example `6.5` or `6,5`); the frontend normalizes it before sending, and the API/store continue to use a numeric value. |
 
 ### Catch statistics (derived, not stored)
 

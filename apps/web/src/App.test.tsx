@@ -115,7 +115,10 @@ describe('Fishing journal App', () => {
     expect(screen.getByText('Loading fishing sessions...')).toBeInTheDocument();
     expect(await screen.findByText('43.0 kg')).toBeInTheDocument();
     expect(screen.getByText('44')).toBeInTheDocument();
-    expect(screen.getByTestId('fishing-session-seed-session-1')).toBeInTheDocument();
+    const session = screen.getByTestId('fishing-session-seed-session-1');
+    expect(session).toHaveTextContent('12.04.26');
+    expect(session).toHaveTextContent(/Your name:\s*Oleksii\s*\|\s*Date:\s*12\.04\.26\s*\|\s*Water body type:\s*Lake/);
+    expect(within(session).queryByText('Water body name: Lake Svityaz')).not.toBeInTheDocument();
     expect(screen.queryByText('seed-session-1')).not.toBeInTheDocument();
   });
 
@@ -146,18 +149,19 @@ describe('Fishing journal App', () => {
     expect(screen.getByText('43.0 kg')).toBeInTheDocument();
   });
 
-  it('creates a session with multiple fish rows and refetches', async () => {
+  it('creates a session with multiple fish rows, accepts comma weight, and refetches', async () => {
     let sessions = [...seedSessions];
+    let postBody: Record<string, unknown> | undefined;
     const fetchMock = mockFetchByRoute((url, init) => {
       const method = init?.method ?? 'GET';
       if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(sessions);
       if (url.endsWith('/api/fishing-sessions') && method === 'POST') {
-        const body = JSON.parse(String(init?.body));
-        expect(body.caughtFish[0]).not.toHaveProperty('id');
+        postBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        expect((postBody.caughtFish as Array<Record<string, unknown>>)[0]).not.toHaveProperty('id');
         const created: FishingSession = {
           id: 'new-session',
-          ...body,
-          caughtFish: body.caughtFish.map((row: Record<string, unknown>, i: number) => ({ id: `new-row-${i + 1}`, ...row })),
+          ...(postBody as Omit<FishingSession, 'id'>),
+          caughtFish: (postBody.caughtFish as Array<Record<string, unknown>>).map((row, i) => ({ id: `new-row-${i + 1}`, ...row })) as FishingSession['caughtFish'],
         };
         sessions = [...sessions, created];
         return mockJsonResponse(created, 201);
@@ -169,13 +173,14 @@ describe('Fishing journal App', () => {
     await screen.findByText('43.0 kg');
 
     fillSessionFields({ anglerName: 'New Angler', date: '2026-07-01', waterBodyType: 'lake', waterBodyName: 'New Lake' });
-    fillRow(0, { fishCategory: 'predatory', fishSpecies: 'pike', fishCount: '1', totalWeightKg: '1.5' });
+    fillRow(0, { fishCategory: 'predatory', fishSpecies: 'pike', fishCount: '1', totalWeightKg: '6,5' });
     fireEvent.click(screen.getByRole('button', { name: 'Add another fish' }));
     fillRow(1, { fishCategory: 'non-predatory', fishSpecies: 'carp', fishCount: '2', totalWeightKg: '3.0' });
     fireEvent.click(screen.getByRole('button', { name: 'Add fishing session' }));
 
     await screen.findByTestId('fishing-session-new-session');
     expect(fetchMock).toHaveBeenCalledWith('/api/fishing-sessions', expect.objectContaining({ method: 'POST' }));
+    expect(((postBody?.caughtFish as Array<Record<string, unknown>>)[0].totalWeightKg as number)).toBe(6.5);
   });
 
   it('removes an extra row and prevents removal of the last row', async () => {
@@ -189,13 +194,40 @@ describe('Fishing journal App', () => {
     await screen.findByText('43.0 kg');
 
     const form = getFormSection();
-    expect(within(form).getByRole('button', { name: 'Remove caught-fish row 1' })).toBeDisabled();
+    expect(within(form).queryByRole('button', { name: 'Remove fish' })).not.toBeInTheDocument();
     fireEvent.click(within(form).getByRole('button', { name: 'Add another fish' }));
-    const removeSecond = within(form).getByRole('button', { name: 'Remove caught-fish row 2' });
-    expect(removeSecond).not.toBeDisabled();
-    fireEvent.click(removeSecond);
+    const removeButtons = within(form).getAllByRole('button', { name: 'Remove fish' });
+    expect(removeButtons).toHaveLength(2);
+    fireEvent.click(removeButtons[1]);
     expect(within(form).queryByLabelText('Fish category', { selector: '#caughtFish-1-fishCategory' })).not.toBeInTheDocument();
-    expect(within(form).getByRole('button', { name: 'Remove caught-fish row 1' })).toBeDisabled();
+    expect(within(form).queryByRole('button', { name: 'Remove fish' })).not.toBeInTheDocument();
+  });
+
+  it('scrolls to and focuses the form when Edit is clicked', async () => {
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(seedSessions);
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
+
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: scrollIntoView,
+    });
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback: FrameRequestCallback) => {
+      callback(0);
+      return 1;
+    });
+
+    render(<App />);
+    await screen.findByText('43.0 kg');
+
+    fireEvent.click(within(screen.getByTestId('fishing-session-seed-session-1')).getByRole('button', { name: 'Edit' }));
+
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Edit fishing session' })).toHaveFocus();
   });
 
   it('edits preserving existing row IDs and adding a new row', async () => {
@@ -433,7 +465,7 @@ describe('Fishing journal App', () => {
 
     expect(await within(form).findByText('Fish count must be an integer of at least 1')).toBeInTheDocument();
 
-    fireEvent.click(within(form).getByRole('button', { name: 'Remove caught-fish row 1' }));
+    fireEvent.click(within(form).getAllByRole('button', { name: 'Remove fish' })[0]);
 
     expect(within(form).queryByText('Fish count must be an integer of at least 1')).not.toBeInTheDocument();
     expect(document.getElementById('caughtFish-0-fishCount')).not.toHaveAttribute('aria-invalid', 'true');
