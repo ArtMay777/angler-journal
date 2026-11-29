@@ -77,6 +77,21 @@ app.post("/api/fishing-sessions", createFishingSession);
 app.put("/api/fishing-sessions/:id", updateFishingSession);
 app.delete("/api/fishing-sessions/:id", deleteFishingSession);
 
+// Production: serve the built frontend (apps/web/dist) from Express, so the whole
+// application runs as one service on one port. Register before API/unknown-route 404
+// middleware so GET / returns the React app. In development Vite serves the frontend.
+const runningBuild =
+  path.basename(path.dirname(fileURLToPath(import.meta.url))) === "dist";
+const webDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
+if (runningBuild && existsSync(path.join(webDist, "index.html"))) {
+  serveFrontend(app, webDist);
+  console.log(`Serving the frontend from ${webDist}`);
+}
+
+app.use("/api", (_request, response) => {
+  response.status(404).json({ message: "Not found" });
+});
+
 app.use((_request, response) => {
   response.status(404).json({ message: "Not found" });
 });
@@ -145,16 +160,6 @@ function isJsonSyntaxError(error: unknown): error is BodyError {
 if (import.meta.main) {
   // Hosting platforms usually pass the port in PORT. Locally API_PORT or 3001 is used.
   const port = Number(process.env.PORT) || Number(process.env.API_PORT) || 3001;
-
-  // Serve the frontend only from the production build (`npm run build`, then `npm start`
-  // runs dist/server.js). `npm run dev` runs src/server.ts and leaves the frontend to Vite.
-  const runningBuild =
-    path.basename(path.dirname(fileURLToPath(import.meta.url))) === "dist";
-  const webDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
-  if (runningBuild && existsSync(path.join(webDist, "index.html"))) {
-    serveFrontend(app, webDist);
-    console.log(`Serving the frontend from ${webDist}`);
-  }
 
   app.listen(port, (error) => {
     // Express 5 reports startup problems here, for example "port already in use".
