@@ -172,7 +172,7 @@ describe('Fishing journal App', () => {
     render(<App />);
     await screen.findByText('43.0 kg');
 
-    fillSessionFields({ anglerName: 'New Angler', date: '2026-07-01', waterBodyType: 'lake', waterBodyName: 'New Lake' });
+    fillSessionFields({ anglerName: 'New Angler', date: '01.07.26', waterBodyType: 'lake', waterBodyName: 'New Lake' });
     fillRow(0, { fishCategory: 'predatory', fishSpecies: 'pike', fishCount: '1', totalWeightKg: '6,5' });
     fireEvent.click(screen.getByRole('button', { name: 'Add another fish' }));
     fillRow(1, { fishCategory: 'non-predatory', fishSpecies: 'carp', fishCount: '2', totalWeightKg: '3.0' });
@@ -180,6 +180,7 @@ describe('Fishing journal App', () => {
 
     await screen.findByTestId('fishing-session-new-session');
     expect(fetchMock).toHaveBeenCalledWith('/api/fishing-sessions', expect.objectContaining({ method: 'POST' }));
+    expect(postBody?.date).toBe('2026-07-01');
     expect(((postBody?.caughtFish as Array<Record<string, unknown>>)[0].totalWeightKg as number)).toBe(6.5);
   });
 
@@ -228,6 +229,52 @@ describe('Fishing journal App', () => {
 
     expect(scrollIntoView).toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Edit fishing session' })).toHaveFocus();
+  });
+
+  it('formats typed Date digits, uses ISO payload, supports calendar and Escape, and prefills edit', async () => {
+    let sessions = [...seedSessions];
+    let postBody: Record<string, unknown> | undefined;
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(sessions);
+      if (url.endsWith('/api/fishing-sessions') && method === 'POST') {
+        postBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        const created: FishingSession = {
+          id: 'new-session',
+          ...(postBody as Omit<FishingSession, 'id'>),
+          caughtFish: (postBody.caughtFish as Array<Record<string, unknown>>).map((row, i) => ({ id: `n-${i}`, ...row })) as FishingSession['caughtFish'],
+        };
+        sessions = [...sessions, created];
+        return mockJsonResponse(created, 201);
+      }
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
+
+    render(<App />);
+    await screen.findByText('43.0 kg');
+
+    const form = getFormSection();
+    const dateInput = within(form).getByLabelText('Date') as HTMLInputElement;
+    fireEvent.change(dateInput, { target: { value: '111126' } });
+    expect(dateInput.value).toBe('11.11.26');
+
+    fireEvent.click(within(form).getByRole('button', { name: 'Open calendar' }));
+    expect(screen.getByRole('dialog', { name: 'Choose date' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Choose date' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Choose date' })).not.toBeInTheDocument());
+
+    fireEvent.click(within(form).getByRole('button', { name: 'Open calendar' }));
+    fireEvent.click(screen.getByRole('button', { name: '15' }));
+    expect(dateInput.value).toMatch(/15\.\d{2}\.\d{2}/);
+
+    fillSessionFields({ anglerName: 'Date Angler', waterBodyType: 'lake', waterBodyName: 'Date Lake' });
+    fillRow(0, { fishCategory: 'predatory', fishSpecies: 'pike', fishCount: '1', totalWeightKg: '1' });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add fishing session' }));
+    await screen.findByTestId('fishing-session-new-session');
+    expect(postBody?.date).toMatch(/^\d{4}-\d{2}-15$/);
+
+    fireEvent.click(within(screen.getByTestId('fishing-session-seed-session-1')).getByRole('button', { name: 'Edit' }));
+    expect(within(getFormSection()).getByLabelText('Date')).toHaveValue('12.04.26');
   });
 
   it('edits preserving existing row IDs and adding a new row', async () => {
@@ -289,6 +336,26 @@ describe('Fishing journal App', () => {
 
     await waitFor(() => expect(screen.queryByTestId('fishing-session-seed-session-1')).not.toBeInTheDocument());
     expect(confirmSpy).toHaveBeenCalledWith('Delete this fishing session? All caught-fish rows inside it will be deleted.');
+  });
+
+  it('shows backend inline Date error for field date', async () => {
+    mockFetchByRoute((url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.endsWith('/api/fishing-sessions') && method === 'GET') return mockJsonResponse(seedSessions);
+      if (url.endsWith('/api/fishing-sessions') && method === 'POST') {
+        return mockJsonResponse({ field: 'date', message: 'Date must be a valid date' }, 400);
+      }
+      return mockJsonResponse({ message: 'Not found' }, 404);
+    });
+
+    render(<App />);
+    await screen.findByText('43.0 kg');
+
+    fillSessionFields({ anglerName: 'A', date: '11.11.2', waterBodyType: 'lake', waterBodyName: 'L' });
+    fillRow(0, { fishCategory: 'predatory', fishSpecies: 'pike', fishCount: '1', totalWeightKg: '1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add fishing session' }));
+
+    expect(await screen.findByText('Date must be a valid date')).toBeInTheDocument();
   });
 
   it('shows nested inline API error for caughtFish.0.fishSpecies', async () => {

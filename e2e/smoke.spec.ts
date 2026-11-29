@@ -39,7 +39,7 @@ test('angler journal MVP flow: seed list, filter, add, edit, delete', async ({ p
 
   // 3) Create
   await formSection.getByLabel('Your name').fill('E2E Angler');
-  await formSection.getByLabel('Date').fill('2026-07-15');
+  await formSection.getByLabel('Date').fill('15.07.26');
   await formSection.getByLabel('Water body type').selectOption('lake');
   await formSection.getByLabel('Water body name').fill('Test Reservoir');
 
@@ -76,7 +76,7 @@ test('angler journal MVP flow: seed list, filter, add, edit, delete', async ({ p
   await expect(formSection.getByRole('button', { name: 'Save changes' })).toBeVisible();
 
   await formSection.getByLabel('Your name').fill('Edited Angler');
-  await formSection.getByLabel('Date').fill('2026-07-16');
+  await formSection.getByLabel('Date').fill('16.07.26');
   await formSection.getByLabel('Water body type').selectOption('river');
   await formSection.getByLabel('Water body name').fill('Edited River');
 

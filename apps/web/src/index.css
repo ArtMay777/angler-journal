@@ -1,1 +1,95 @@
 @import 'tailwindcss';
+
+:root {
+  --aj-bg: #eef4f7;
+  --aj-bg-deep: #dce9ef;
+  --aj-surface: #ffffff;
+  --aj-surface-muted: #f6fafc;
+  --aj-border: #d5e1e8;
+  --aj-text: #163247;
+  --aj-muted: #567182;
+  --aj-primary: #1f6f78;
+  --aj-primary-strong: #185962;
+  --aj-accent: #c98b3a;
+}
+
+body {
+  margin: 0;
+  background: var(--aj-bg);
+  color: var(--aj-text);
+}
+
+@keyframes aj-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes aj-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes aj-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.aj-fade-up {
+  animation: aj-fade-up 420ms ease-out both;
+}
+
+.aj-popover-in {
+  animation: aj-popover-in 160ms ease-out both;
+  transform-origin: top right;
+}
+
+.aj-row-in {
+  animation: aj-row-in 220ms ease-out both;
+}
+
+.aj-fade-delay-1 {
+  animation-delay: 60ms;
+}
+
+.aj-fade-delay-2 {
+  animation-delay: 120ms;
+}
+
+.aj-fade-delay-3 {
+  animation-delay: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aj-fade-up,
+  .aj-fade-delay-1,
+  .aj-fade-delay-2,
+  .aj-fade-delay-3,
+  .aj-popover-in,
+  .aj-row-in {
+    animation: none !important;
+  }
+
+  .aj-lift,
+  .aj-lift:hover {
+    transform: none !important;
+    transition: none !important;
+  }
+}

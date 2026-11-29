@@ -15,6 +15,8 @@ import type {
   FishingSessionInput,
   WaterBodyType,
 } from './types.ts';
+import { DateInput } from './components/DateInput.tsx';
+import { formatIsoToVisibleDate, visibleDateToIso } from './utils/date.ts';
 import {
   calculateVisibleCatchStatistics,
   filterVisibleFishingSessions,
@@ -55,12 +57,16 @@ const FISH_SPECIES_OPTIONS: Record<FishCategory, Array<{ value: string; label: s
 };
 
 const BUTTON_BASE =
-  'rounded-md text-sm font-medium transition duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-inherit disabled:hover:text-inherit disabled:active:scale-100';
-const BUTTON_PRIMARY = `${BUTTON_BASE} bg-slate-900 px-3 py-2 text-white hover:bg-slate-700`;
-const BUTTON_SECONDARY = `${BUTTON_BASE} border border-slate-300 px-3 py-2 text-slate-700 hover:bg-slate-100`;
-const BUTTON_DANGER = `${BUTTON_BASE} border border-red-300 px-2 py-1 text-xs text-red-700 hover:bg-red-50 focus-visible:ring-red-500`;
-const BUTTON_DANGER_SMALL = `${BUTTON_BASE} border border-red-300 px-2 py-1 text-xs text-red-700 hover:bg-red-50 focus-visible:ring-red-500`;
-const BUTTON_SECONDARY_SMALL = `${BUTTON_BASE} border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100`;
+  'rounded-md text-sm font-medium transition duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-inherit disabled:hover:text-inherit disabled:active:scale-100 disabled:shadow-none';
+const BUTTON_PRIMARY = `${BUTTON_BASE} bg-teal-800 px-3.5 py-2 text-white shadow-sm hover:bg-teal-700 focus-visible:ring-teal-600`;
+const BUTTON_SECONDARY = `${BUTTON_BASE} border border-slate-300 bg-white px-3.5 py-2 text-slate-700 hover:bg-slate-50 focus-visible:ring-slate-400`;
+const BUTTON_DANGER = `${BUTTON_BASE} border border-rose-300 bg-white px-2.5 py-1.5 text-xs text-rose-700 hover:bg-rose-50 focus-visible:ring-rose-400`;
+const BUTTON_DANGER_SMALL = `${BUTTON_BASE} border border-rose-300 bg-white px-2.5 py-1.5 text-xs text-rose-700 hover:bg-rose-50 focus-visible:ring-rose-400`;
+const BUTTON_SECONDARY_SMALL = `${BUTTON_BASE} border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-50 focus-visible:ring-slate-400`;
+const INPUT_BASE =
+  'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm transition focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100';
+const PANEL_BASE =
+  'aj-fade-up rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-sm backdrop-blur-sm sm:p-6';
 
 interface CaughtFishRowFormValue {
   id?: string;
@@ -106,7 +112,7 @@ function formatWaterBodyType(type: WaterBodyType): string {
 function toFormValues(session: FishingSession): FishingSessionFormValues {
   return {
     anglerName: session.anglerName,
-    date: session.date,
+    date: formatIsoToVisibleDate(session.date),
     waterBodyType: session.waterBodyType,
     waterBodyName: session.waterBodyName,
     caughtFish: session.caughtFish.map((row) => ({
@@ -129,7 +135,7 @@ function parseTotalWeightKgInput(value: string): number {
 function toInput(values: FishingSessionFormValues): FishingSessionInput {
   return {
     anglerName: values.anglerName,
-    date: values.date,
+    date: visibleDateToIso(values.date),
     waterBodyType: values.waterBodyType,
     waterBodyName: values.waterBodyName,
     caughtFish: values.caughtFish.map((row): CaughtFishRowInput => {
@@ -170,6 +176,7 @@ export default function App() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [newRowIndex, setNewRowIndex] = useState<number | null>(null);
   const formSectionRef = useRef<HTMLElement | null>(null);
   const formHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
@@ -216,6 +223,7 @@ export default function App() {
     setFormValues({ ...EMPTY_FORM, caughtFish: [createEmptyCaughtFishRow()] });
     setFormErrors({});
     setFormMessage(null);
+    setNewRowIndex(null);
   }, []);
 
   const clearFieldError = (field: string) => {
@@ -272,10 +280,14 @@ export default function App() {
   };
 
   const handleAddFish = () => {
-    setFormValues((current) => ({
-      ...current,
-      caughtFish: [...current.caughtFish, createEmptyCaughtFishRow()],
-    }));
+    setFormValues((current) => {
+      const nextIndex = current.caughtFish.length;
+      setNewRowIndex(nextIndex);
+      return {
+        ...current,
+        caughtFish: [...current.caughtFish, createEmptyCaughtFishRow()],
+      };
+    });
     clearCaughtFishErrors();
   };
 
@@ -287,6 +299,7 @@ export default function App() {
         caughtFish: current.caughtFish.filter((_, rowIndex) => rowIndex !== index),
       };
     });
+    setNewRowIndex(null);
     clearCaughtFishErrors();
   };
 
@@ -325,6 +338,7 @@ export default function App() {
     setFormValues(toFormValues(session));
     setFormErrors({});
     setFormMessage(null);
+    setNewRowIndex(null);
 
     if (typeof window.requestAnimationFrame === 'function') {
       window.requestAnimationFrame(() => {
@@ -365,24 +379,36 @@ export default function App() {
     !isLoading && !loadError && sessions.length > 0 && visibleSessions.length === 0 && filter !== 'all';
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:py-12">
+    <main className="min-h-screen bg-[linear-gradient(180deg,#edf5f8_0%,#f7fbfd_45%,#eef4f7_100%)] px-4 py-8 text-slate-900 sm:py-10">
       <div className="mx-auto max-w-6xl">
-        <h1 className="text-3xl font-bold">Angler Journal</h1>
+        <header className="aj-fade-up mb-8 rounded-2xl border border-slate-200/80 bg-white/80 p-6 shadow-sm backdrop-blur-sm sm:p-7">
+          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-teal-700">Fishing journal</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Angler Journal</h1>
+          <p className="mt-2 max-w-2xl text-sm text-slate-600 sm:text-base">
+            Record sessions, track catches, and keep your fishing history clear and easy to review.
+          </p>
+        </header>
 
         <section
           ref={formSectionRef}
           aria-labelledby="session-form-heading"
-          className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+          className={`${PANEL_BASE} aj-fade-delay-1`}
         >
-          <h2
-            id="session-form-heading"
-            ref={formHeadingRef}
-            tabIndex={-1}
-            className="text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2"
-          >
-            {editingId ? 'Edit fishing session' : 'Add fishing session'}
-          </h2>
-          <form className="mt-4 grid gap-4 sm:grid-cols-2" noValidate onSubmit={handleSubmit}>
+          <div className="flex flex-col gap-1 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Session details</p>
+              <h2
+                id="session-form-heading"
+                ref={formHeadingRef}
+                tabIndex={-1}
+                className="mt-1 text-xl font-semibold text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+              >
+                {editingId ? 'Edit fishing session' : 'Add fishing session'}
+              </h2>
+            </div>
+            <p className="text-sm text-slate-500">Shared details apply to every fish in this session.</p>
+          </div>
+          <form className="mt-5 grid gap-4 sm:grid-cols-2" noValidate onSubmit={handleSubmit}>
             <div>
               <label className="block text-sm font-medium text-slate-700" htmlFor="anglerName">
                 Your name
@@ -391,7 +417,7 @@ export default function App() {
                 id="anglerName"
                 name="anglerName"
                 type="text"
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_BASE}
                 value={formValues.anglerName}
                 onChange={(event) => handleSessionFieldChange('anglerName', event.target.value)}
                 aria-describedby={getFieldError(formErrors, 'anglerName') ? 'anglerName-error' : undefined}
@@ -407,14 +433,13 @@ export default function App() {
               <label className="block text-sm font-medium text-slate-700" htmlFor="date">
                 Date
               </label>
-              <input
+              <DateInput
                 id="date"
-                name="date"
-                type="date"
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                 value={formValues.date}
-                onChange={(event) => handleSessionFieldChange('date', event.target.value)}
-                aria-describedby={getFieldError(formErrors, 'date') ? 'date-error' : undefined}
+                onChange={(value) => handleSessionFieldChange('date', value)}
+                ariaDescribedBy={getFieldError(formErrors, 'date') ? 'date-error' : undefined}
+                inputClassName={INPUT_BASE}
+                buttonClassName={BUTTON_SECONDARY_SMALL}
               />
               {getFieldError(formErrors, 'date') && (
                 <p id="date-error" className="mt-1 text-sm text-red-700">
@@ -430,7 +455,7 @@ export default function App() {
               <select
                 id="waterBodyType"
                 name="waterBodyType"
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_BASE}
                 value={formValues.waterBodyType}
                 onChange={(event) => handleSessionFieldChange('waterBodyType', event.target.value)}
                 aria-describedby={getFieldError(formErrors, 'waterBodyType') ? 'waterBodyType-error' : undefined}
@@ -456,7 +481,7 @@ export default function App() {
                 id="waterBodyName"
                 name="waterBodyName"
                 type="text"
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className={INPUT_BASE}
                 value={formValues.waterBodyName}
                 onChange={(event) => handleSessionFieldChange('waterBodyName', event.target.value)}
                 aria-describedby={getFieldError(formErrors, 'waterBodyName') ? 'waterBodyName-error' : undefined}
@@ -468,14 +493,19 @@ export default function App() {
               )}
             </div>
 
-            <div className="sm:col-span-2">
-              <h3 className="text-base font-semibold">Caught fish</h3>
+            <div className="sm:col-span-2 mt-2 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="text-base font-semibold text-slate-900">Caught fish</h3>
+                  <p className="text-sm text-slate-500">Add one or more fish rows for this session.</p>
+                </div>
+              </div>
               {getFieldError(formErrors, 'caughtFish') && (
-                <p id="caughtFish-error" className="mt-1 text-sm text-red-700">
+                <p id="caughtFish-error" className="mt-2 text-sm text-red-700">
                   {formErrors.caughtFish}
                 </p>
               )}
-              <div className="mt-3 space-y-4">
+              <div className="mt-4 space-y-4">
                 {formValues.caughtFish.map((row, index) => {
                   const rowIdField = `caughtFish.${index}.id`;
                   const fishCategoryField = `caughtFish.${index}.fishCategory`;
@@ -487,11 +517,11 @@ export default function App() {
                   return (
                     <div
                       key={row.id ?? `new-${index}`}
-                      className="rounded-lg border border-slate-200 p-4"
+                      className={`aj-lift rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${index === newRowIndex ? 'aj-row-in' : ''}`}
                       aria-describedby={getFieldError(formErrors, rowIdField) ? `${rowPrefix}-id-error` : undefined}
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <h4 className="text-sm font-medium text-slate-800">Fish {index + 1}</h4>
+                      <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                        <h4 className="text-sm font-semibold text-slate-800">Fish {index + 1}</h4>
                         {canRemoveRow && (
                           <button
                             type="button"
@@ -514,7 +544,7 @@ export default function App() {
                           </label>
                           <select
                             id={`${rowPrefix}-fishCategory`}
-                            className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                            className={INPUT_BASE}
                             value={row.fishCategory}
                             onChange={(event) => handleRowFieldChange(index, 'fishCategory', event.target.value)}
                             aria-describedby={getFieldError(formErrors, fishCategoryField) ? `${rowPrefix}-fishCategory-error` : undefined}
@@ -538,7 +568,7 @@ export default function App() {
                           </label>
                           <select
                             id={`${rowPrefix}-fishSpecies`}
-                            className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                            className={INPUT_BASE}
                             value={row.fishSpecies}
                             onChange={(event) => handleRowFieldChange(index, 'fishSpecies', event.target.value)}
                             aria-describedby={getFieldError(formErrors, fishSpeciesField) ? `${rowPrefix}-fishSpecies-error` : undefined}
@@ -565,7 +595,7 @@ export default function App() {
                             id={`${rowPrefix}-fishCount`}
                             type="text"
                             inputMode="numeric"
-                            className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                            className={INPUT_BASE}
                             value={row.fishCount}
                             onChange={(event) => handleRowFieldChange(index, 'fishCount', event.target.value)}
                             aria-describedby={getFieldError(formErrors, fishCountField) ? `${rowPrefix}-fishCount-error` : undefined}
@@ -585,7 +615,7 @@ export default function App() {
                             id={`${rowPrefix}-totalWeightKg`}
                             type="text"
                             inputMode="decimal"
-                            className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                            className={INPUT_BASE}
                             value={row.totalWeightKg}
                             onChange={(event) => handleRowFieldChange(index, 'totalWeightKg', event.target.value)}
                             aria-describedby={getFieldError(formErrors, totalWeightField) ? `${rowPrefix}-totalWeightKg-error` : undefined}
@@ -643,35 +673,43 @@ export default function App() {
 
         <section
           aria-labelledby="catch-statistics-heading"
-          className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+          className={`${PANEL_BASE} aj-fade-delay-2 mt-6`}
         >
-          <h2 id="catch-statistics-heading" className="text-lg font-semibold">
-            Catch statistics
-          </h2>
-          <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
-              <dt className="text-sm font-medium text-slate-500">Total fish count</dt>
-              <dd className="text-2xl font-semibold">{statistics.totalFishCount}</dd>
+          <div className="flex flex-col gap-1 border-b border-slate-200 pb-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Overview</p>
+            <h2 id="catch-statistics-heading" className="text-xl font-semibold text-slate-900">
+              Catch statistics
+            </h2>
+          </div>
+          <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="aj-lift rounded-xl border border-teal-100 bg-gradient-to-br from-teal-50 to-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
+              <dt className="text-sm font-medium text-teal-800">Total fish count</dt>
+              <dd className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{statistics.totalFishCount}</dd>
+              <p className="mt-1 text-xs text-slate-500">Fish currently in view</p>
             </div>
-            <div>
-              <dt className="text-sm font-medium text-slate-500">Total weight</dt>
-              <dd className="text-2xl font-semibold">{formatTotalWeightKg(statistics.totalWeightKg)}</dd>
+            <div className="aj-lift rounded-xl border border-amber-100 bg-gradient-to-br from-amber-50 to-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
+              <dt className="text-sm font-medium text-amber-800">Total weight</dt>
+              <dd className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{formatTotalWeightKg(statistics.totalWeightKg)}</dd>
+              <p className="mt-1 text-xs text-slate-500">Combined weight in view</p>
             </div>
           </dl>
         </section>
 
         <section
           aria-labelledby="fishing-journal-heading"
-          className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+          className={`${PANEL_BASE} aj-fade-delay-3 mt-6`}
         >
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <h2 id="fishing-journal-heading" className="text-lg font-semibold">
-              Fishing journal
-            </h2>
+          <div className="flex flex-col gap-4 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">History</p>
+              <h2 id="fishing-journal-heading" className="text-xl font-semibold text-slate-900">
+                Fishing journal
+              </h2>
+            </div>
             <label className="text-sm font-medium text-slate-700">
               Fish category filter
               <select
-                className="mt-1 block rounded-md border border-slate-300 px-3 py-2 text-sm"
+                className={`${INPUT_BASE} mt-1 sm:min-w-52`}
                 value={filter}
                 onChange={(event) => setFilter(event.target.value as FishCategoryFilter)}
               >
@@ -684,10 +722,10 @@ export default function App() {
             </label>
           </div>
 
-          <div role="status" aria-live="polite" className="mt-4">
-            {isLoading && <p>Loading fishing sessions...</p>}
+          <div role="status" aria-live="polite" className="mt-4 text-sm text-slate-600">
+            {isLoading && <p className="rounded-lg bg-slate-50 px-3 py-2">Loading fishing sessions...</p>}
             {loadError && (
-              <div>
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-rose-800">
                 <p>Could not load fishing sessions</p>
                 <button
                   type="button"
@@ -698,8 +736,8 @@ export default function App() {
                 </button>
               </div>
             )}
-            {showEmptyNoSessions && <p>No fishing sessions yet</p>}
-            {showEmptyCategory && <p>No fishing sessions in this fish category</p>}
+            {showEmptyNoSessions && <p className="rounded-lg bg-slate-50 px-3 py-2">No fishing sessions yet</p>}
+            {showEmptyCategory && <p className="rounded-lg bg-slate-50 px-3 py-2">No fishing sessions in this fish category</p>}
           </div>
 
           {showSessions && (
@@ -708,12 +746,12 @@ export default function App() {
                 <article
                   key={session.id}
                   data-testid={`fishing-session-${session.id}`}
-                  className="rounded-lg border border-slate-200 p-4"
+                  className="aj-lift rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-base font-semibold">{session.waterBodyName}</h3>
-                      <div className="mt-2 overflow-x-auto rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                      <h3 className="text-lg font-semibold text-slate-900">{session.waterBodyName}</h3>
+                      <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2">
                         <p className="whitespace-nowrap text-sm text-slate-700">
                           <span className="font-medium text-slate-600">Your name: </span>
                           {session.anglerName}
@@ -746,23 +784,33 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="mt-4 overflow-x-auto">
+                  <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200">
                     <table className="min-w-full border-collapse text-left text-sm">
-                      <thead>
+                      <thead className="bg-slate-50 text-slate-700">
                         <tr className="border-b border-slate-200">
-                          <th className="px-2 py-2 font-semibold">Fish category</th>
-                          <th className="px-2 py-2 font-semibold">Fish species</th>
-                          <th className="px-2 py-2 font-semibold">Fish count</th>
-                          <th className="px-2 py-2 font-semibold">Total weight</th>
+                          <th className="px-3 py-2.5 font-semibold">Fish category</th>
+                          <th className="px-3 py-2.5 font-semibold">Fish species</th>
+                          <th className="px-3 py-2.5 font-semibold">Fish count</th>
+                          <th className="px-3 py-2.5 font-semibold">Total weight</th>
                         </tr>
                       </thead>
                       <tbody>
                         {session.caughtFish.map((row) => (
-                          <tr key={row.id} className="border-b border-slate-100">
-                            <td className="px-2 py-2">{formatFishCategory(row.fishCategory)}</td>
-                            <td className="px-2 py-2">{row.fishSpecies}</td>
-                            <td className="px-2 py-2">{row.fishCount}</td>
-                            <td className="px-2 py-2">{formatTotalWeightKg(row.totalWeightKg)}</td>
+                          <tr key={row.id} className="border-b border-slate-100 last:border-b-0">
+                            <td className="px-3 py-2.5">
+                              <span
+                                className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
+                                  row.fishCategory === 'predatory'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {formatFishCategory(row.fishCategory)}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-slate-800">{row.fishSpecies}</td>
+                            <td className="px-3 py-2.5 text-slate-700">{row.fishCount}</td>
+                            <td className="px-3 py-2.5 font-medium text-slate-800">{formatTotalWeightKg(row.totalWeightKg)}</td>
                           </tr>
                         ))}
                       </tbody>

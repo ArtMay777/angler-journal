@@ -34,7 +34,7 @@ The starter contains infrastructure only, with no product features.
 Browser ──► Vite dev server (localhost:5173) ──/api/*──► Express (localhost:3001)
 ```
 
-- The frontend uses relative URLs such as `fetch('/api/version')`.
+- The frontend uses relative URLs such as `fetch('/api/...')` and calls backend endpoints through `apps/web/src/api.ts`.
 - In development, the Vite proxy (`apps/web/vite.config.ts`) forwards every `/api/*` request to Express. The browser sees a single origin, so no CORS setup is needed.
 - Ports can be changed with the `API_PORT` and `WEB_PORT` environment variables.
 - In production there is no Vite: Express serves the frontend and the API from the same origin, so relative `/api` URLs keep working and still no CORS is needed. The whole application deploys as one Node.js web service (build: `npm run build`, start: `npm start`).
