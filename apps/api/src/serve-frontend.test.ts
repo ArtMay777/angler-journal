@@ -18,7 +18,14 @@ function createApp() {
   testApp.get('/api/ping', (_request, response) => {
     response.json({ ok: true });
   });
+  // Production ordering: frontend serving before generic 404 handlers.
   serveFrontend(testApp, distDir);
+  testApp.use('/api', (_request, response) => {
+    response.status(404).json({ message: 'Not found' });
+  });
+  testApp.use((_request, response) => {
+    response.status(404).json({ message: 'Not found' });
+  });
   return testApp;
 }
 
@@ -44,10 +51,13 @@ describe('serveFrontend', () => {
     expect(response.text).toContain('<title>App</title>');
   });
 
-  it('keeps API routes working and unknown API routes as 404', async () => {
+  it('keeps API routes working and unknown API routes as JSON 404', async () => {
     const app = createApp();
 
     expect((await request(app).get('/api/ping')).body).toEqual({ ok: true });
-    expect((await request(app).get('/api/does-not-exist')).status).toBe(404);
+    const unknownApi = await request(app).get('/api/does-not-exist');
+    expect(unknownApi.status).toBe(404);
+    expect(unknownApi.headers['content-type']).toMatch(/application\/json/);
+    expect(unknownApi.body).toEqual({ message: 'Not found' });
   });
 });
