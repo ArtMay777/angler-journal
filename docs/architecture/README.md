@@ -18,7 +18,7 @@ The starter contains infrastructure only, with no product features.
 
 ### Frontend (`apps/web`)
 
-- `src/main.tsx` renders `src/App.tsx`, the starter page.
+- `src/main.tsx` renders `src/App.tsx`, the Fishing journal screen.
 - `src/api.ts` contains the functions that call the backend.
 - Styling uses Tailwind utility classes (`src/index.css` imports Tailwind).
 

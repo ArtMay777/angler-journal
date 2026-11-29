@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ApiRequestError,
   createFishingSession,
@@ -18,6 +18,7 @@ import type {
 import {
   calculateVisibleCatchStatistics,
   filterVisibleFishingSessions,
+  formatSessionDate,
   formatTotalWeightKg,
   sortFishingSessions,
 } from './utils/fishingJournal.ts';
@@ -52,6 +53,14 @@ const FISH_SPECIES_OPTIONS: Record<FishCategory, Array<{ value: string; label: s
     { value: 'silver carp', label: 'Silver carp' },
   ],
 };
+
+const BUTTON_BASE =
+  'rounded-md text-sm font-medium transition duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-inherit disabled:hover:text-inherit disabled:active:scale-100';
+const BUTTON_PRIMARY = `${BUTTON_BASE} bg-slate-900 px-3 py-2 text-white hover:bg-slate-700`;
+const BUTTON_SECONDARY = `${BUTTON_BASE} border border-slate-300 px-3 py-2 text-slate-700 hover:bg-slate-100`;
+const BUTTON_DANGER = `${BUTTON_BASE} border border-red-300 px-2 py-1 text-xs text-red-700 hover:bg-red-50 focus-visible:ring-red-500`;
+const BUTTON_DANGER_SMALL = `${BUTTON_BASE} border border-red-300 px-2 py-1 text-xs text-red-700 hover:bg-red-50 focus-visible:ring-red-500`;
+const BUTTON_SECONDARY_SMALL = `${BUTTON_BASE} border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100`;
 
 interface CaughtFishRowFormValue {
   id?: string;
@@ -110,6 +119,13 @@ function toFormValues(session: FishingSession): FishingSessionFormValues {
   };
 }
 
+function parseTotalWeightKgInput(value: string): number {
+  const trimmed = value.trim();
+  if (trimmed === '') return Number.NaN;
+  const normalized = trimmed.replace(',', '.');
+  return Number(normalized);
+}
+
 function toInput(values: FishingSessionFormValues): FishingSessionInput {
   return {
     anglerName: values.anglerName,
@@ -121,7 +137,7 @@ function toInput(values: FishingSessionFormValues): FishingSessionInput {
         fishCategory: row.fishCategory,
         fishSpecies: row.fishSpecies,
         fishCount: row.fishCount.trim() === '' ? Number.NaN : Number(row.fishCount),
-        totalWeightKg: row.totalWeightKg.trim() === '' ? Number.NaN : Number(row.totalWeightKg),
+        totalWeightKg: parseTotalWeightKgInput(row.totalWeightKg),
       };
       if (row.id) {
         input.id = row.id;
@@ -154,6 +170,8 @@ export default function App() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const formSectionRef = useRef<HTMLElement | null>(null);
+  const formHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   const loadSessions = useCallback(
     async (options?: { signal?: AbortSignal; preserveData?: boolean }) => {
@@ -307,6 +325,16 @@ export default function App() {
     setFormValues(toFormValues(session));
     setFormErrors({});
     setFormMessage(null);
+
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => {
+        formSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        formHeadingRef.current?.focus();
+      });
+    } else {
+      formSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      formHeadingRef.current?.focus();
+    }
   };
 
   const handleDelete = async (session: FishingSession) => {
@@ -342,10 +370,16 @@ export default function App() {
         <h1 className="text-3xl font-bold">Angler Journal</h1>
 
         <section
+          ref={formSectionRef}
           aria-labelledby="session-form-heading"
           className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
         >
-          <h2 id="session-form-heading" className="text-lg font-semibold">
+          <h2
+            id="session-form-heading"
+            ref={formHeadingRef}
+            tabIndex={-1}
+            className="text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2"
+          >
             {editingId ? 'Edit fishing session' : 'Add fishing session'}
           </h2>
           <form className="mt-4 grid gap-4 sm:grid-cols-2" noValidate onSubmit={handleSubmit}>
@@ -449,19 +483,31 @@ export default function App() {
                   const fishCountField = `caughtFish.${index}.fishCount`;
                   const totalWeightField = `caughtFish.${index}.totalWeightKg`;
                   const rowPrefix = `caughtFish-${index}`;
+                  const canRemoveRow = formValues.caughtFish.length > 1;
                   return (
-                    <fieldset
+                    <div
                       key={row.id ?? `new-${index}`}
                       className="rounded-lg border border-slate-200 p-4"
                       aria-describedby={getFieldError(formErrors, rowIdField) ? `${rowPrefix}-id-error` : undefined}
                     >
-                      <legend className="px-1 text-sm font-medium">Caught-fish row {index + 1}</legend>
+                      <div className="flex items-center justify-between gap-3">
+                        <h4 className="text-sm font-medium text-slate-800">Fish {index + 1}</h4>
+                        {canRemoveRow && (
+                          <button
+                            type="button"
+                            className={BUTTON_DANGER_SMALL}
+                            onClick={() => handleRemoveFish(index)}
+                          >
+                            Remove fish
+                          </button>
+                        )}
+                      </div>
                       {getFieldError(formErrors, rowIdField) && (
                         <p id={`${rowPrefix}-id-error`} className="mt-1 text-sm text-red-700">
                           {formErrors[rowIdField]}
                         </p>
                       )}
-                      <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="mt-3 grid gap-4 sm:grid-cols-2">
                         <div>
                           <label className="block text-sm font-medium text-slate-700" htmlFor={`${rowPrefix}-fishCategory`}>
                             Fish category
@@ -551,18 +597,7 @@ export default function App() {
                           )}
                         </div>
                       </div>
-
-                      <div className="mt-3">
-                        <button
-                          type="button"
-                          className="rounded-md border border-red-300 px-2 py-1 text-xs font-medium text-red-700 disabled:opacity-50"
-                          onClick={() => handleRemoveFish(index)}
-                          disabled={formValues.caughtFish.length <= 1}
-                        >
-                          Remove caught-fish row {index + 1}
-                        </button>
-                      </div>
-                    </fieldset>
+                    </div>
                   );
                 })}
               </div>
@@ -570,7 +605,7 @@ export default function App() {
               <div className="mt-3">
                 <button
                   type="button"
-                  className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700"
+                  className={BUTTON_SECONDARY}
                   onClick={handleAddFish}
                 >
                   Add another fish
@@ -587,7 +622,7 @@ export default function App() {
             <div className="sm:col-span-2 flex gap-2">
               <button
                 type="submit"
-                className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-60"
+                className={BUTTON_PRIMARY}
                 disabled={isSubmitting}
               >
                 {isSubmitting ? 'Submitting...' : editingId ? 'Save changes' : 'Add fishing session'}
@@ -595,7 +630,7 @@ export default function App() {
               {editingId && (
                 <button
                   type="button"
-                  className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700"
+                  className={BUTTON_SECONDARY}
                   onClick={resetForm}
                   disabled={isSubmitting}
                 >
@@ -656,7 +691,7 @@ export default function App() {
                 <p>Could not load fishing sessions</p>
                 <button
                   type="button"
-                  className="mt-2 rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white"
+                  className={`mt-2 ${BUTTON_PRIMARY}`}
                   onClick={() => void loadSessions()}
                 >
                   Retry
@@ -676,31 +711,25 @@ export default function App() {
                   className="rounded-lg border border-slate-200 p-4"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <h3 className="text-base font-semibold">{session.waterBodyName}</h3>
-                      <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-                        <div>
-                          <dt className="inline font-medium text-slate-600">Your name: </dt>
-                          <dd className="inline">{session.anglerName}</dd>
-                        </div>
-                        <div>
-                          <dt className="inline font-medium text-slate-600">Date: </dt>
-                          <dd className="inline">{session.date}</dd>
-                        </div>
-                        <div>
-                          <dt className="inline font-medium text-slate-600">Water body type: </dt>
-                          <dd className="inline">{formatWaterBodyType(session.waterBodyType)}</dd>
-                        </div>
-                        <div>
-                          <dt className="inline font-medium text-slate-600">Water body name: </dt>
-                          <dd className="inline">{session.waterBodyName}</dd>
-                        </div>
-                      </dl>
+                      <div className="mt-2 overflow-x-auto rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
+                        <p className="whitespace-nowrap text-sm text-slate-700">
+                          <span className="font-medium text-slate-600">Your name: </span>
+                          {session.anglerName}
+                          <span className="mx-2 text-slate-400">|</span>
+                          <span className="font-medium text-slate-600">Date: </span>
+                          {formatSessionDate(session.date)}
+                          <span className="mx-2 text-slate-400">|</span>
+                          <span className="font-medium text-slate-600">Water body type: </span>
+                          {formatWaterBodyType(session.waterBodyType)}
+                        </p>
+                      </div>
                     </div>
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium"
+                        className={BUTTON_SECONDARY_SMALL}
                         onClick={() => handleEdit(session)}
                         disabled={isSubmitting}
                       >
@@ -708,7 +737,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        className="rounded-md border border-red-300 px-2 py-1 text-xs font-medium text-red-700"
+                        className={BUTTON_DANGER}
                         onClick={() => void handleDelete(session)}
                         disabled={isSubmitting}
                       >

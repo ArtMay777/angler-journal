@@ -10,7 +10,7 @@ This document describes the data model for Angler Journal. Domain terms come fro
 | --- | --- | --- | --- |
 | Fishing session ID (`id`) | string | Yes | Assigned by the API when a Fishing session is created, including for sessions initialized from seed data. New sessions use `crypto.randomUUID()`. Seed sessions use deterministic readable IDs (for example `seed-session-1`). Stable for the lifetime of the session; unchanged by edits. Never shown in the UI. |
 | Your name (`anglerName`) | string | Yes | 1–100 characters after trimming; must contain at least one non-space character. Entered once for the whole Fishing session. |
-| Date (`date`) | string, exact `YYYY-MM-DD` | Yes | Parse numeric year/month/day, construct with `Date.UTC`, require the resulting UTC year/month/day to match the inputs (so `2026-02-30` is invalid); only then reject dates after the server's current UTC calendar date. |
+| Date (`date`) | string, exact `YYYY-MM-DD` | Yes | Parse numeric year/month/day, construct with `Date.UTC`, require the resulting UTC year/month/day to match the inputs (so `2026-02-30` is invalid); only then reject dates after the server's current UTC calendar date. API/store keep ISO `YYYY-MM-DD`; the form uses a native browser date input; Fishing session cards display `DD.MM.YY` derived safely from ISO `YYYY`/`MM`/`DD` parts without timezone conversion. |
 | Water body type (`waterBodyType`) | string union `'pond' \| 'river' \| 'lake'` | Yes | Must be one of these three values. Stored as stable lowercase English values; UI shows labels `Pond`, `River`, `Lake`. |
 | Water body name (`waterBodyName`) | string | Yes | 1–100 characters after trimming; must contain at least one non-space character. |
 | Caught-fish rows (`caughtFish`) | `CaughtFishRow[]` | Yes | Must contain at least one caught-fish row. A Fishing session cannot be saved with zero caught-fish rows. |
@@ -27,7 +27,7 @@ Duplicate Fishing sessions with identical editable values are allowed and stored
 | Fish category (`fishCategory`) | string union `'predatory' \| 'non-predatory'` | Yes | Must be one of these two values. |
 | Fish species (`fishSpecies`) | string | Yes | 1–100 characters after trimming; must contain at least one non-space character. Must belong to the selected Fish category. Exhaustive allowed sets come only from `docs/requirements.md` §6: `predatory` — pike, perch, zander; `non-predatory` — crucian carp, carp, bream, silver carp. |
 | Fish count (`fishCount`) | integer | Yes | >= 1. |
-| Total weight (`totalWeightKg`) | number (kilograms) | Yes | Finite number > 0; "at most two decimal places" means the numeric value is within a small floating-point tolerance of a whole number of hundredths. Exponential JSON notation is accepted by numeric value, so `1e-2` is valid `0.01`. |
+| Total weight (`totalWeightKg`) | number (kilograms) | Yes | Finite number > 0; "at most two decimal places" means the numeric value is within a small floating-point tolerance of a whole number of hundredths. Exponential JSON notation is accepted by numeric value, so `1e-2` is valid `0.01`. Frontend form input may accept `.` or `,` as decimal separator; frontend normalizes comma to dot and sends numeric `totalWeightKg`; API/store contract remains numeric. |
 
 `fishSpecies` is trimmed once before validation; `POST` and `PUT` store and return the normalized value.
 

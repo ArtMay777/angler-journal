@@ -59,9 +59,10 @@ test('angler journal MVP flow: seed list, filter, add, edit, delete', async ({ p
   const createdSession = journalSection.getByRole('article').filter({ hasText: 'Test Reservoir' });
   await expect(createdSession).toBeVisible();
   await expect(createdSession).toContainText('E2E Angler');
-  await expect(createdSession).toContainText('2026-07-15');
+  await expect(createdSession).toContainText('15.07.26');
   await expect(createdSession).toContainText('Lake');
   await expect(createdSession).toContainText('Test Reservoir');
+  await expect(createdSession).not.toContainText('Water body name: Test Reservoir');
   await expect(createdSession.getByText('pike', { exact: true })).toBeVisible();
   await expect(createdSession.getByText('carp', { exact: true })).toBeVisible();
   await expect(createdSession.getByText('1.5 kg', { exact: true })).toBeVisible();
@@ -88,9 +89,10 @@ test('angler journal MVP flow: seed list, filter, add, edit, delete', async ({ p
   const editedSession = journalSection.getByRole('article').filter({ hasText: 'Edited River' });
   await expect(editedSession).toBeVisible();
   await expect(editedSession).toContainText('Edited Angler');
-  await expect(editedSession).toContainText('2026-07-16');
+  await expect(editedSession).toContainText('16.07.26');
   await expect(editedSession).toContainText('River');
   await expect(editedSession).toContainText('Edited River');
+  await expect(editedSession).not.toContainText('Water body name: Edited River');
   await expect(editedSession.getByText('perch', { exact: true })).toBeVisible();
   await expect(editedSession.getByText('carp', { exact: true })).toBeVisible();
   await expect(editedSession.getByText('2.5 kg', { exact: true })).toBeVisible();
