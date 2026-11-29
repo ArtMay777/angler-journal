@@ -1,52 +1,46 @@
-# AI-Ready Full-Stack Starter
+# Angler Journal
 
-A starter repository for learning **AI-first development** with [OpenCode](https://opencode.ai) and free AI models.
+A full-stack web app for recording fishing sessions and reviewing caught-fish rows, fish-category statistics, and shared outing details in one Fishing journal flow.
 
-It gives you a working React + Express app with tests and a configured AI environment, but **no product features**. You come up with your own idea and build it with an AI coding agent: requirements → plan → code → checks → deploy.
+## Live demo
 
-Everything here is free. You do not need a paid AI subscription.
+[https://angler-journal-artmay777.onrender.com](https://angler-journal-artmay777.onrender.com)
 
-## The guide
+## Screenshot
 
-Follow the steps in order. Every step ends with a concrete result you can check.
+![Angler Journal screenshot](docs/screenshot.png)
 
-Step 2 is about the product: do it in any AI chat. **From Step 3 on, work in OpenCode** inside your repository: the agent reads your requirements and planned feature, explains the trade-offs and records decisions in your files.
+*Screenshot placeholder — the image will be added at `docs/screenshot.png`.*
 
-| Step | What you do | Result |
-| --- | --- | --- |
-| [1. Setup](docs/guide/01-setup.md) | Create your repo, run the app, connect OpenCode | App runs, tests pass, the agent answers |
-| [2. Idea and scope](docs/guide/02-idea-and-scope.md) | Pick a unique idea, a small MVP and the next feature (any AI chat) | Brief, `docs/glossary.md`, `docs/features/`, `data/seed.json` |
-| [3. Data, key decisions and hosting](docs/guide/03-data-and-hosting.md) | Decide storage, key decisions and hosting; connect the database | Decisions in `docs/architecture/decisions.md`, `.env` |
-| [4. Requirements](docs/guide/04-requirements.md) | Turn the brief into testable requirements with the agent | Complete `docs/requirements.md` |
-| [5. Architecture](docs/guide/05-architecture.md) | Agree on data model, code structure and libraries with an architect agent | `docs/architecture/` folder, `architect` agent |
-| [6. Build the MVP](docs/guide/06-build-the-mvp.md) | Plan → implement → verify, one story at a time | Working MVP, green checks, commits |
-| [7. Add a feature](docs/guide/07-add-a-feature.md) | Add one substantial feature with the full AI workflow | Feature merged with tests and updated docs |
-| [8. Deploy](docs/guide/08-deploy.md) *(optional)* | Put the app online for free | Public URL |
-| [9. Portfolio](docs/guide/09-portfolio.md) | Make the repo describe **your** app, remove this guide | Portfolio-ready repository |
+## Features
 
-## Quick start
+- Create, edit, and delete fishing sessions with a confirmation step for deletion.
+- Add several fish rows to one session, each with fish category, species, count, and total weight.
+- Filter fish rows by category across all sessions.
+- View catch statistics for the sessions and fish rows currently in view.
+- Enter dates with a custom `DD.MM.YY` input and calendar control.
+- Backend validation with inline errors, loading and empty states, and a responsive UI.
 
-Requires Git and Node.js 22.18+.
+## Tech stack
+
+React, TypeScript, Vite, Tailwind CSS, Node.js, Express, Vitest, React Testing Library, Supertest, Playwright.
+
+## Run locally
+
+Requires Node.js 22.18 or newer. Run these commands from the repository root.
 
 ```bash
 npm install
-npm run dev        # API on http://localhost:3001, frontend on http://localhost:5173
-npm run test       # unit tests
-npm run verify     # lint + typecheck + tests + build
+npm run dev
+npm run test
+npm run verify
+npm run test:e2e
 ```
 
-Details: [docs/development.md](docs/development.md).
+## How it was built
 
-## What is inside
+Angler Journal was built with an AI-first workflow in [OpenCode](https://opencode.ai): requirements → plan → implement → verify. Specialized analyst, architect, frontend, backend, and reviewer agents helped shape the product, record technical decisions, implement the app, and check the result. The project sources of truth are [docs/requirements.md](docs/requirements.md), [docs/architecture/](docs/architecture/), and [AGENTS.md](AGENTS.md).
 
-```
-apps/web/        React 19 + Vite + Tailwind CSS frontend
-apps/api/        Express 5 backend (one endpoint: GET /api/version)
-e2e/             Playwright end-to-end tests
-docs/            requirements.md, architecture/, glossary.md, development.md, guide/
-.opencode/       AI agents (analyst; subagents frontend, backend, reviewer) and commands (/plan-feature, /implement, /verify)
-AGENTS.md        rules for AI agents
-opencode.jsonc   OpenCode configuration and permissions
-```
+## Demo data note
 
-React · Vite · Tailwind CSS · TypeScript · Node.js · Express · Vitest · React Testing Library · Supertest · Playwright · ESLint
+The public demo runs on Render Free, so saved demo data may reset after inactivity or a redeploy.
