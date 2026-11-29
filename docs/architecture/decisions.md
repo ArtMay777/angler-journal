@@ -13,6 +13,19 @@ Add a short entry for every significant decision: new endpoints, data model, sto
 
 ## Entries
 
+### 2026-11-29 — Custom Fishing session Date input (frontend-only)
+
+- **Context:** `docs/requirements.md` and `docs/glossary.md` now require a custom Fishing session Date input with visible `DD.MM.YY` format, manual digit entry with auto-inserted dots, optional calendar selection, and preserved ISO API/storage contract. Architecture needed a concrete frontend technical approach without changing backend/API/data contracts.
+- **Decision:**
+  - **No new dependency / structure:** Build a small reusable frontend `DateInput` component using React and existing browser APIs only. Suitable structure: `apps/web/src/components/DateInput.tsx` plus pure date-format/parse helpers under `apps/web/src/utils/` if needed. No date-picker library or other dependency.
+  - **Controlled visible value:** The visible input is `type="text"`, `inputMode="numeric"`, placeholder `DD.MM.YY`. It stores/displays user text as `DD.MM.YY`, not ISO. Manual input strips/tolerates dots and formats up to six digits as `DD.MM.YY` (`111126` becomes `11.11.26`). Two-digit year maps to `2000`–`2099`. Existing ISO values are safely converted to visible `DD.MM.YY` by direct string-part parsing/slicing, never `Date`/timezone conversion.
+  - **Submit/validation boundary:** App form/API still use ISO `YYYY-MM-DD`. On submit, a complete six-digit visible value maps to ISO `YYYY-MM-DD`; invalid calendar dates may be sent as ISO-shaped values so backend validation remains the source of truth. Incomplete/invalid entered values reach the backend as invalid and show the existing inline Date error for field `date`. Existing Date backend validation/error field remains `date`; future-date rule unchanged.
+  - **Calendar popover:** Add an adjacent button with accessible name `Open calendar`. It opens an in-app calendar popover; no native `type="date"` control. Popover includes previous/next month controls and selectable day buttons. Selecting a day fills the same input as `DD.MM.YY` and closes the popover. Keyboard: Enter/Space opens from button, Escape closes, day buttons can receive focus and be activated with keyboard. Use UTC-safe month/day calculations internally where dates are constructed.
+  - **Integration:** Edit mode pre-fills the custom field in `DD.MM.YY` from stored ISO. Session cards continue displaying `DD.MM.YY` derived from ISO string parts. Update E2E expectations/selectors for the new Date input behavior.
+  - **Tests:** Unit/component tests must cover manual formatting, ISO/display conversion, calendar selection, edit prefill, keyboard close/Escape behavior, and backend inline date error behavior.
+- **Alternatives:** Keep native `type="date"` (rejected: locale-dependent display/UX, cannot enforce `DD.MM.YY` visible format); add a date-picker dependency (rejected: unnecessary dependency for small scoped need); parse/format via `Date` object timezone conversion (rejected: can shift displayed day); block invalid/incomplete dates only on client (rejected: backend remains authoritative and must show existing inline Date error).
+- **Consequences:** Frontend will replace the native date input with `DateInput` and helpers, update form state/submit conversion, and adjust tests/E2E selectors. Backend/API/store/data-model contracts remain unchanged. This refines the 2026-11-28 UX refinement entry where it specified a native browser date input.
+
 ### 2026-11-28 — Fishing journal UX refinements (weight input, date display, card layout, row editor)
 
 - **Context:** `docs/requirements.md` and `docs/glossary.md` were updated with approved Fishing journal UX decisions. Architecture docs needed to record the technical contract for implementation without changing API/store semantics.
